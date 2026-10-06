@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/YtDlpWrapper/YtDlpWrapper.csproj" />
+  <Project Path="tests/YtDlpWrapper.Tests/YtDlpWrapper.Tests.csproj" />
+</Solution>

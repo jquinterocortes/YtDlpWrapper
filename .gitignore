@@ -1,0 +1,18 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+*.user
+
+# IDEs
+.vs/
+.vscode/
+.idea/
+
+# Binary tools (yt-dlp, ffmpeg) live here but are not versioned.
+tools/*
+!tools/README.md
+
+# Default download destination.
+downloads/
