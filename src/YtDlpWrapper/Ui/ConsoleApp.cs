@@ -2,23 +2,30 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Spectre.Console;
+using YtDlpWrapper.Localization;
 using YtDlpWrapper.Models;
 using YtDlpWrapper.Services;
 using YtDlpWrapper.Settings;
 
 namespace YtDlpWrapper.Ui;
 
-/// <summary>The interactive menu. All user-facing text is in Spanish.</summary>
+/// <summary>The interactive menu. All user-facing text comes from the
+/// localization dictionary (<see cref="S"/>), Spanish by default.</summary>
 internal sealed class ConsoleApp
 {
-    private const string OptDownload = "Descargar URL(s)";
-    private const string OptSearch = "Buscar por nombre";
-    private const string OptQueue = "Cola de descargas";
-    private const string OptInfo = "Ver info de una URL";
-    private const string OptSettings = "Configuración";
-    private const string OptOpenDownloads = "Abrir carpeta de descargas";
-    private const string OptUpdate = "Actualizar yt-dlp";
-    private const string OptExit = "Salir";
+    private static string OptSearch => S.T("menu.search");
+    private static string OptDownload => S.T("menu.download");
+    private static string OptQueue => S.T("menu.queue");
+    private static string OptInfo => S.T("menu.info");
+    private static string OptSettings => S.T("menu.settings");
+    private static string OptOpenDownloads => S.T("menu.openDownloads");
+    private static string OptUpdate => S.T("menu.update");
+    private static string OptExit => S.T("menu.exit");
+
+    private static string ActDownloadNow => S.T("action.downloadNow");
+    private static string ActEnqueue => S.T("action.enqueue");
+    private static string ActCancel => S.T("action.cancel");
+    private static string ActBack => S.T("action.back");
 
     private readonly YtDlpClient _client;
     private readonly AppSettings _settings;
@@ -41,35 +48,41 @@ internal sealed class ConsoleApp
         {
             var choice = AnsiConsole.Prompt(
                 new SelectionPrompt<string>()
-                    .Title("[yellow]Menú principal[/]")
+                    .Title(S.T("menu.title"))
                     .PageSize(8)
                     .AddChoices(OptSearch, OptDownload, OptQueue, OptInfo, OptSettings, OptOpenDownloads, OptUpdate, OptExit));
 
-            switch (choice)
+            if (choice == OptDownload)
             {
-                case OptDownload:
-                    await DownloadFlowAsync().ConfigureAwait(true);
-                    break;
-                case OptSearch:
-                    await SearchFlowAsync().ConfigureAwait(true);
-                    break;
-                case OptQueue:
-                    await QueueFlowAsync().ConfigureAwait(true);
-                    break;
-                case OptInfo:
-                    await InfoFlowAsync().ConfigureAwait(true);
-                    break;
-                case OptSettings:
-                    SettingsFlow();
-                    break;
-                case OptOpenDownloads:
-                    OpenDownloadsFolder();
-                    break;
-                case OptUpdate:
-                    await UpdateFlowAsync().ConfigureAwait(true);
-                    break;
-                case OptExit:
-                    return;
+                await DownloadFlowAsync().ConfigureAwait(true);
+            }
+            else if (choice == OptSearch)
+            {
+                await SearchFlowAsync().ConfigureAwait(true);
+            }
+            else if (choice == OptQueue)
+            {
+                await QueueFlowAsync().ConfigureAwait(true);
+            }
+            else if (choice == OptInfo)
+            {
+                await InfoFlowAsync().ConfigureAwait(true);
+            }
+            else if (choice == OptSettings)
+            {
+                SettingsFlow();
+            }
+            else if (choice == OptOpenDownloads)
+            {
+                OpenDownloadsFolder();
+            }
+            else if (choice == OptUpdate)
+            {
+                await UpdateFlowAsync().ConfigureAwait(true);
+            }
+            else if (choice == OptExit)
+            {
+                return;
             }
         }
     }
@@ -87,20 +100,21 @@ internal sealed class ConsoleApp
             }
             catch
             {
-                AnsiConsole.MarkupLine($"[grey]yt-dlp:[/] {Markup.Escape(_tools.YtDlpPath!)} [red](no responde)[/]");
+                AnsiConsole.MarkupLine(
+                    $"[grey]yt-dlp:[/] {Markup.Escape(_tools.YtDlpPath!)} [red]{S.T("header.notResponding")}[/]");
             }
         }
         else
         {
-            AnsiConsole.MarkupLine("[grey]yt-dlp:[/] [red]no encontrado[/]");
+            AnsiConsole.MarkupLine(S.T("header.notFound"));
         }
 
         AnsiConsole.MarkupLine(
             _tools.HasFfmpeg
                 ? $"[grey]ffmpeg:[/] {Markup.Escape(_tools.FfmpegPath!)}"
-                : "[grey]ffmpeg:[/] [red]no encontrado[/] [grey](necesario para extraer audio y portadas)[/]");
-        AnsiConsole.MarkupLine($"[grey]Destino:[/] {Markup.Escape(ResolveOutputDirectory())}");
-        AnsiConsole.MarkupLine($"[grey]Config:  {Markup.Escape(SettingsStore.DefaultFilePath)}[/]");
+                : S.T("header.ffmpegMissing"));
+        AnsiConsole.MarkupLineInterpolated($"{S.T("header.destination")} {Markup.Escape(ResolveOutputDirectory())}");
+        AnsiConsole.MarkupLine(string.Format(S.T("header.config"), Markup.Escape(SettingsStore.DefaultFilePath)));
         AnsiConsole.WriteLine();
     }
 
@@ -114,13 +128,13 @@ internal sealed class ConsoleApp
             return;
         }
 
-        var preset = SelectPreset("Preset para esta descarga");
+        var preset = SelectPreset(S.T("download.presetPrompt"));
         if (preset is null || !EnsureFfmpegForAudio(preset))
         {
             return;
         }
 
-        if (AnsiConsole.Confirm("¿Ver info de cada URL antes de continuar?", false))
+        if (AnsiConsole.Confirm(S.T("download.confirmInfo"), false))
         {
             foreach (var url in urls)
             {
@@ -130,7 +144,7 @@ internal sealed class ConsoleApp
                 }
             }
 
-            if (!AnsiConsole.Confirm("¿Continuar con la descarga?"))
+            if (!AnsiConsole.Confirm(S.T("download.confirmContinue")))
             {
                 return;
             }
@@ -138,27 +152,25 @@ internal sealed class ConsoleApp
 
         var action = AnsiConsole.Prompt(
             new SelectionPrompt<string>()
-                .Title("¿Qué hacemos con las URLs?")
-                .AddChoices("Descargar ahora", "Enviar a la cola", "Cancelar"));
+                .Title(S.T("download.whatTodo"))
+                .AddChoices(ActDownloadNow, ActEnqueue, ActCancel));
 
-        switch (action)
+        if (action == ActDownloadNow)
         {
-            case "Descargar ahora":
-                foreach (var url in urls)
-                {
-                    await DownloadWithProgressAsync(url, preset).ConfigureAwait(true);
-                }
+            foreach (var url in urls)
+            {
+                await DownloadWithProgressAsync(url, preset).ConfigureAwait(true);
+            }
+        }
+        else if (action == ActEnqueue)
+        {
+            foreach (var url in urls)
+            {
+                _queue.Add(url, preset.Name);
+            }
 
-                break;
-            case "Enviar a la cola":
-                foreach (var url in urls)
-                {
-                    _queue.Add(url, preset.Name);
-                }
-
-                QueueStore.Save(_queue);
-                AnsiConsole.MarkupLineInterpolated($"[green]{urls.Count} URL(s) añadidas a la cola.[/]");
-                break;
+            QueueStore.Save(_queue);
+            AnsiConsole.MarkupLine(string.Format(S.T("download.enqueued"), urls.Count));
         }
     }
 
@@ -194,11 +206,11 @@ internal sealed class ConsoleApp
 
                 if (exitCode == 0)
                 {
-                    AnsiConsole.MarkupLine($"[green]✔ Descargado:[/] {Markup.Escape(label)}");
+                    AnsiConsole.MarkupLine(string.Format(S.T("download.ok"), Markup.Escape(label)));
                 }
                 else
                 {
-                    AnsiConsole.MarkupLine($"[red]✘ Falló (código {exitCode}):[/] {Markup.Escape(label)}");
+                    AnsiConsole.MarkupLine(string.Format(S.T("download.failed"), exitCode, Markup.Escape(label)));
                     foreach (var error in errors.Take(3))
                     {
                         AnsiConsole.MarkupLine($"  [red]{Markup.Escape(error)}[/]");
@@ -206,7 +218,7 @@ internal sealed class ConsoleApp
 
                     if (errors.Count == 0)
                     {
-                        AnsiConsole.MarkupLine("  [grey](yt-dlp no reportó detalles; reintenta o revisa la URL)[/]");
+                        AnsiConsole.MarkupLine(S.T("download.noDetails"));
                     }
                 }
             })
@@ -215,11 +227,11 @@ internal sealed class ConsoleApp
 
     private static List<string> PromptUrls()
     {
-        AnsiConsole.MarkupLine("[grey]Escribe o pega las URLs, una por línea. Deja una línea vacía para terminar.[/]");
+        AnsiConsole.MarkupLine(S.T("download.urlsHint"));
         List<string> urls = [];
         while (true)
         {
-            var line = PromptLine("URL [grey](vacío para terminar)[/]:");
+            var line = PromptLine(S.T("download.urlPrompt"));
             if (line.Length == 0)
             {
                 return urls;
@@ -244,15 +256,15 @@ internal sealed class ConsoleApp
     {
         if (_settings.Presets.Count == 0)
         {
-            AnsiConsole.MarkupLine("[red]No hay presets definidos. Créalos en Configuración.[/]");
+            AnsiConsole.MarkupLine(S.T("presets.none"));
             return null;
         }
 
         var name = AnsiConsole.Prompt(
             new SelectionPrompt<string>()
                 .Title(title)
-                .AddChoices(_settings.Presets.Select(p => p.Name).Concat(["Cancelar"])));
-        return name == "Cancelar" ? null : _settings.Presets.First(p => p.Name == name);
+                .AddChoices(_settings.Presets.Select(p => p.Name).Concat([ActCancel])));
+        return name == ActCancel ? null : _settings.Presets.First(p => p.Name == name);
     }
 
     private bool EnsureFfmpegForAudio(Preset preset)
@@ -262,9 +274,8 @@ internal sealed class ConsoleApp
             return true;
         }
 
-        AnsiConsole.MarkupLine("[red]Este preset extrae audio y necesita ffmpeg.exe, que no se encontró.[/]");
-        AnsiConsole.MarkupLine(
-            $"[grey]Colócalo en [cyan]{Markup.Escape(_tools.ToolsDirectory ?? "")}[/] o define su ruta en Configuración. Ver docs/setup-tools.md.[/]");
+        AnsiConsole.MarkupLine(S.T("download.ffmpegMissing"));
+        AnsiConsole.MarkupLine(string.Format(S.T("download.ffmpegHint"), Markup.Escape(_tools.ToolsDirectory ?? "")));
         return false;
     }
 
@@ -275,7 +286,7 @@ internal sealed class ConsoleApp
     /// watch URLs.</summary>
     private async Task SearchFlowAsync()
     {
-        var text = PromptLine("¿Qué buscas? [grey](nombre de video o canción)[/]:");
+        var text = PromptLine(S.T("search.prompt"));
         if (text.Length == 0)
         {
             return;
@@ -286,7 +297,7 @@ internal sealed class ConsoleApp
         try
         {
             await AnsiConsole.Status()
-                .StartAsync("Buscando…", async _ =>
+                .StartAsync(S.T("search.searching"), async _ =>
                 {
                     results = await _client.SearchAsync(searchTerm).ConfigureAwait(true);
                 })
@@ -294,13 +305,13 @@ internal sealed class ConsoleApp
         }
         catch (InvalidOperationException ex)
         {
-            AnsiConsole.MarkupLine($"[red]La búsqueda falló:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(string.Format(S.T("search.failed"), Markup.Escape(ex.Message)));
             return;
         }
 
         if (results.Count == 0)
         {
-            AnsiConsole.MarkupLine("[yellow]Sin resultados. Prueba con otras palabras.[/]");
+            AnsiConsole.MarkupLine(S.T("search.noResults"));
             return;
         }
 
@@ -309,13 +320,13 @@ internal sealed class ConsoleApp
             .ToList();
         var selectedLabels = AnsiConsole.Prompt(
             new MultiSelectionPrompt<string>()
-                .Title($"[yellow]{results.Count} resultado(s)[/] — marca con [cyan]espacio[/], confirma con [cyan]enter[/]")
+                .Title(string.Format(S.T("search.resultsTitle"), results.Count))
                 .Required()
                 .PageSize(10)
-                .InstructionsText("[grey](espacio = marcar, enter = confirmar, a = alternar todo)[/]")
-                .AddChoices(new[] { "Cancelar" }.Concat(labels.Select(l => l.Label))));
+                .InstructionsText(S.T("search.instructions"))
+                .AddChoices(new[] { ActCancel }.Concat(labels.Select(l => l.Label))));
 
-        if (selectedLabels.Count == 0 || selectedLabels.Contains("Cancelar"))
+        if (selectedLabels.Count == 0 || selectedLabels.Contains(ActCancel))
         {
             return;
         }
@@ -324,49 +335,43 @@ internal sealed class ConsoleApp
             .Where(l => selectedLabels.Contains(l.Label))
             .Select(l => l.Result)
             .ToList();
-        AnsiConsole.MarkupLineInterpolated($"[grey]{selected.Count} resultado(s) seleccionado(s).[/]");
+        AnsiConsole.MarkupLine(string.Format(S.T("search.selected"), selected.Count));
 
         var action = AnsiConsole.Prompt(
             new SelectionPrompt<string>()
-                .Title("¿Qué hacemos con los resultados?")
-                .AddChoices("Descargar ahora", "Enviar a la cola", "Cancelar"));
-        switch (action)
+                .Title(S.T("search.whatTodo"))
+                .AddChoices(ActDownloadNow, ActEnqueue, ActCancel));
+        if (action == ActDownloadNow)
         {
-            case "Descargar ahora":
+            var preset = SelectPreset(S.T("download.presetPrompt"));
+            if (preset is null || !EnsureFfmpegForAudio(preset))
             {
-                var preset = SelectPreset("Preset para esta descarga");
-                if (preset is null || !EnsureFfmpegForAudio(preset))
-                {
-                    return;
-                }
-
-                foreach (var result in selected)
-                {
-                    AnsiConsole.MarkupLine($"[grey]▶[/] {Markup.Escape(Truncate(result.Title, 60))}");
-                    await DownloadWithProgressAsync(result.Url, preset).ConfigureAwait(true);
-                }
-
-                break;
+                return;
             }
-            case "Enviar a la cola":
+
+            foreach (var result in selected)
             {
-                var preset = SelectPreset("Preset para estos ítems");
-                if (preset is null)
-                {
-                    return;
-                }
-
-                foreach (var result in selected)
-                {
-                    // Se encola la URL resuelta (no el término de búsqueda) para que la
-                    // cola sea estable aunque el top de la búsqueda cambie después.
-                    _queue.Add(result.Url, preset.Name);
-                }
-
-                QueueStore.Save(_queue);
-                AnsiConsole.MarkupLineInterpolated($"[green]{selected.Count} ítem(s) añadidos a la cola.[/]");
-                break;
+                AnsiConsole.MarkupLine($"[grey]▶[/] {Markup.Escape(Truncate(result.Title, 60))}");
+                await DownloadWithProgressAsync(result.Url, preset).ConfigureAwait(true);
             }
+        }
+        else if (action == ActEnqueue)
+        {
+            var preset = SelectPreset(S.T("search.presetForItems"));
+            if (preset is null)
+            {
+                return;
+            }
+
+            foreach (var result in selected)
+            {
+                // Se encola la URL resuelta (no el término de búsqueda) para que la
+                // cola sea estable aunque el top de la búsqueda cambie después.
+                _queue.Add(result.Url, preset.Name);
+            }
+
+            QueueStore.Save(_queue);
+            AnsiConsole.MarkupLine(string.Format(S.T("search.enqueued"), selected.Count));
         }
     }
 
@@ -375,7 +380,7 @@ internal sealed class ConsoleApp
         var duration = result.Duration is { } d
             ? d.TotalHours >= 1 ? d.ToString(@"h\:mm\:ss") : d.ToString(@"m\:ss")
             : "--:--";
-        var channel = result.Channel.Length > 0 ? result.Channel : "(canal desconocido)";
+        var channel = result.Channel.Length > 0 ? result.Channel : S.T("search.unknownChannel");
         return $"{Markup.Escape(Truncate(result.Title, 60))} [grey]· {Markup.Escape(Truncate(channel, 30))} · {duration}[/]";
     }
 
@@ -391,40 +396,40 @@ internal sealed class ConsoleApp
             RenderQueue();
             var action = AnsiConsole.Prompt(
                 new SelectionPrompt<string>()
-                    .Title("[yellow]Cola[/]")
+                    .Title(S.T("queue.title"))
                     .AddChoices(
-                        "Procesar pendientes",
-                        "Reintentar fallados",
-                        "Añadir URL",
-                        "Quitar ítem",
-                        "Limpiar completados",
-                        "Vaciar cola",
-                        "Volver"));
+                        S.T("queue.optProcess"),
+                        S.T("queue.optRetry"),
+                        S.T("queue.optAdd"),
+                        S.T("queue.optRemove"),
+                        S.T("queue.optClearDone"),
+                        S.T("queue.optClearAll"),
+                        ActBack));
 
             switch (action)
             {
-                case "Procesar pendientes":
+                case var _ when action == S.T("queue.optProcess"):
                     await ProcessQueueAsync().ConfigureAwait(true);
                     break;
-                case "Reintentar fallados":
+                case var _ when action == S.T("queue.optRetry"):
                     _queue.RetryFailed();
                     QueueStore.Save(_queue);
                     break;
-                case "Añadir URL":
+                case var _ when action == S.T("queue.optAdd"):
                     AddToQueueFlow();
                     break;
-                case "Quitar ítem":
+                case var _ when action == S.T("queue.optRemove"):
                     RemoveQueueItem();
                     break;
-                case "Limpiar completados":
+                case var _ when action == S.T("queue.optClearDone"):
                     _queue.ClearFinished();
                     QueueStore.Save(_queue);
                     break;
-                case "Vaciar cola":
+                case var _ when action == S.T("queue.optClearAll"):
                     _queue.Clear();
                     QueueStore.Save(_queue);
                     break;
-                case "Volver":
+                case var _ when action == ActBack:
                     return;
             }
         }
@@ -432,24 +437,29 @@ internal sealed class ConsoleApp
 
     private void RenderQueue()
     {
-        AnsiConsole.Write(new Rule("[yellow]Cola de descargas[/]").RuleStyle("grey").LeftJustified());
+        AnsiConsole.Write(new Rule(S.T("queue.ruleTitle")).RuleStyle("grey").LeftJustified());
         if (_queue.Items.Count == 0)
         {
-            AnsiConsole.MarkupLine("[grey]La cola está vacía.[/]");
+            AnsiConsole.MarkupLine(S.T("queue.empty"));
             return;
         }
 
         var table = new Table().Border(TableBorder.Rounded);
-        table.AddColumn("#").AddColumn("Estado").AddColumn("Preset").AddColumn("URL").AddColumn("Intentos").AddColumn("Error");
+        table.AddColumn("#")
+            .AddColumn(S.T("queue.colState"))
+            .AddColumn("Preset")
+            .AddColumn("URL")
+            .AddColumn(S.T("queue.colAttempts"))
+            .AddColumn(S.T("queue.colError"));
         for (var i = 0; i < _queue.Items.Count; i++)
         {
             var item = _queue.Items[i];
             var state = item.State switch
             {
-                QueueState.Pending => "[grey]Pendiente[/]",
-                QueueState.Downloading => "[yellow]Descargando[/]",
-                QueueState.Done => "[green]Completado[/]",
-                QueueState.Failed => "[red]Fallado[/]",
+                QueueState.Pending => S.T("queue.statePending"),
+                QueueState.Downloading => S.T("queue.stateDownloading"),
+                QueueState.Done => S.T("queue.stateDone"),
+                QueueState.Failed => S.T("queue.stateFailed"),
                 _ => item.State.ToString(),
             };
             table.AddRow(
@@ -469,7 +479,7 @@ internal sealed class ConsoleApp
         var pending = _queue.Pending;
         if (pending.Count == 0)
         {
-            AnsiConsole.MarkupLine("[grey]No hay ítems pendientes.[/]");
+            AnsiConsole.MarkupLine(S.T("queue.noPending"));
             return;
         }
 
@@ -479,7 +489,7 @@ internal sealed class ConsoleApp
             if (preset is null)
             {
                 item.State = QueueState.Failed;
-                item.Error = $"El preset '{item.PresetName}' ya no existe.";
+                item.Error = string.Format(S.T("queue.presetMissing"), item.PresetName);
                 QueueStore.Save(_queue);
                 continue;
             }
@@ -514,7 +524,7 @@ internal sealed class ConsoleApp
             {
                 item.Error = errors.Count > 0
                     ? string.Join(" | ", errors.Take(3))
-                    : $"yt-dlp salió con código {exitCode}";
+                    : string.Format(S.T("queue.exitCodeError"), exitCode);
             }
 
             QueueStore.Save(_queue);
@@ -534,7 +544,7 @@ internal sealed class ConsoleApp
 
     private void AddToQueueFlow()
     {
-        var preset = SelectPreset("Preset para los ítems añadidos");
+        var preset = SelectPreset(S.T("queue.presetForAdded"));
         if (preset is null)
         {
             return;
@@ -547,7 +557,7 @@ internal sealed class ConsoleApp
         }
 
         QueueStore.Save(_queue);
-        AnsiConsole.MarkupLineInterpolated($"[green]{urls.Count} URL(s) añadidas a la cola.[/]");
+        AnsiConsole.MarkupLine(string.Format(S.T("download.enqueued"), urls.Count));
     }
 
     private void RemoveQueueItem()
@@ -559,9 +569,9 @@ internal sealed class ConsoleApp
 
         var label = AnsiConsole.Prompt(
             new SelectionPrompt<string>()
-                .Title("Ítem a quitar")
-                .AddChoices(_queue.Items.Select((item, i) => $"{i + 1}. {PrettyUrl(item.Url)}").Concat(["Cancelar"])));
-        if (label == "Cancelar")
+                .Title(S.T("queue.itemToRemove"))
+                .AddChoices(_queue.Items.Select((item, i) => $"{i + 1}. {PrettyUrl(item.Url)}").Concat([ActCancel])));
+        if (label == ActCancel)
         {
             return;
         }
@@ -575,7 +585,7 @@ internal sealed class ConsoleApp
 
     private async Task InfoFlowAsync()
     {
-        var url = PromptLine("URL:");
+        var url = PromptLine(S.T("info.rowUrl") + ":");
         if (url.Length > 0)
         {
             await TryShowInfoAsync(url).ConfigureAwait(true);
@@ -587,7 +597,7 @@ internal sealed class ConsoleApp
         try
         {
             await AnsiConsole.Status()
-                .StartAsync("Consultando info…", async _ =>
+                .StartAsync(S.T("info.fetching"), async _ =>
                 {
                     var json = await _client.DumpJsonAsync(url).ConfigureAwait(true);
                     InfoView.Show(json);
@@ -597,12 +607,12 @@ internal sealed class ConsoleApp
         }
         catch (InvalidOperationException ex)
         {
-            AnsiConsole.MarkupLine($"[red]No se pudo obtener info:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(string.Format(S.T("info.failed"), Markup.Escape(ex.Message)));
             return false;
         }
         catch (JsonException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Respuesta inesperada de yt-dlp:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(string.Format(S.T("info.unexpected"), Markup.Escape(ex.Message)));
             return false;
         }
     }
@@ -616,22 +626,23 @@ internal sealed class ConsoleApp
             RenderSettings();
             var action = AnsiConsole.Prompt(
                 new SelectionPrompt<string>()
-                    .Title("[yellow]Configuración[/]")
+                    .Title(S.T("settings.title"))
                     .AddChoices(
-                        "Cambiar carpeta de destino",
-                        "Cambiar resultados de búsqueda",
-                        "Cambiar ruta de yt-dlp",
-                        "Cambiar ruta de ffmpeg",
-                        "Ver presets",
-                        "Añadir preset",
-                        "Eliminar preset",
-                        "Restaurar presets por defecto",
-                        "Volver"));
+                        S.T("settings.optOutput"),
+                        S.T("settings.optSearchResults"),
+                        S.T("settings.optLanguage"),
+                        S.T("settings.optYtDlpPath"),
+                        S.T("settings.optFfmpegPath"),
+                        S.T("settings.optViewPresets"),
+                        S.T("settings.optAddPreset"),
+                        S.T("settings.optRemovePreset"),
+                        S.T("settings.optResetPresets"),
+                        ActBack));
 
             switch (action)
             {
-                case "Cambiar carpeta de destino":
-                    _settings.OutputDirectory = AnsiConsole.Ask<string>("Carpeta de destino:", _settings.OutputDirectory ?? string.Empty).Trim();
+                case var _ when action == S.T("settings.optOutput"):
+                    _settings.OutputDirectory = AnsiConsole.Ask<string>(S.T("settings.outputPrompt"), _settings.OutputDirectory ?? string.Empty).Trim();
                     if (_settings.OutputDirectory.Length > 0)
                     {
                         Directory.CreateDirectory(_settings.OutputDirectory);
@@ -639,42 +650,64 @@ internal sealed class ConsoleApp
                     }
 
                     break;
-                case "Cambiar resultados de búsqueda":
+                case var _ when action == S.T("settings.optSearchResults"):
                     _settings.SearchResultCount = AnsiConsole.Ask(
-                        "Resultados por búsqueda [grey](1-20)[/]:",
+                        S.T("settings.searchResultsPrompt"),
                         _settings.SearchResultCount);
                     _settings.SearchResultCount = Math.Clamp(_settings.SearchResultCount, 1, 20);
                     SettingsStore.Save(_settings);
                     break;
-                case "Cambiar ruta de yt-dlp":
-                    _settings.YtDlpPath = AskOptionalPath("Ruta de yt-dlp.exe (vacío = auto):", _settings.YtDlpPath);
+                case var _ when action == S.T("settings.optLanguage"):
+                    ChangeLanguage();
+                    break;
+                case var _ when action == S.T("settings.optYtDlpPath"):
+                    _settings.YtDlpPath = AskOptionalPath(S.T("settings.ytDlpPathPrompt"), _settings.YtDlpPath);
                     SettingsStore.Save(_settings);
                     break;
-                case "Cambiar ruta de ffmpeg":
-                    _settings.FfmpegPath = AskOptionalPath("Ruta de ffmpeg.exe (vacío = auto):", _settings.FfmpegPath);
+                case var _ when action == S.T("settings.optFfmpegPath"):
+                    _settings.FfmpegPath = AskOptionalPath(S.T("settings.ffmpegPathPrompt"), _settings.FfmpegPath);
                     SettingsStore.Save(_settings);
                     break;
-                case "Ver presets":
+                case var _ when action == S.T("settings.optViewPresets"):
                     RenderPresets();
                     break;
-                case "Añadir preset":
+                case var _ when action == S.T("settings.optAddPreset"):
                     AddPreset();
                     break;
-                case "Eliminar preset":
+                case var _ when action == S.T("settings.optRemovePreset"):
                     RemovePreset();
                     break;
-                case "Restaurar presets por defecto":
-                    if (AnsiConsole.Confirm("¿Restaurar los presets por defecto? Se pierden los personalizados.", false))
+                case var _ when action == S.T("settings.optResetPresets"):
+                    if (AnsiConsole.Confirm(S.T("settings.resetConfirm"), false))
                     {
                         _settings.Presets = PresetDefaults.Create();
                         SettingsStore.Save(_settings);
-                        AnsiConsole.MarkupLine("[green]Presets restaurados.[/]");
+                        AnsiConsole.MarkupLine(S.T("settings.presetsRestored"));
                     }
 
                     break;
-                case "Volver":
+                case var _ when action == ActBack:
                     return;
             }
+        }
+    }
+
+    /// <summary>Switches the UI language live (S.Current) and persists it.</summary>
+    private void ChangeLanguage()
+    {
+        var languages = new[] { (Code: "es", Name: "Español"), (Code: "en", Name: "English") };
+        var selected = AnsiConsole.Prompt(
+            new SelectionPrompt<string>()
+                .Title(S.T("settings.languagePrompt"))
+                .AddChoices(languages.Select(l => l.Name)));
+
+        var code = languages.First(l => l.Name == selected).Code;
+        if (S.SupportedLanguages.Contains(code, StringComparer.OrdinalIgnoreCase))
+        {
+            S.Current = code;
+            _settings.Language = code;
+            SettingsStore.Save(_settings);
+            AnsiConsole.MarkupLine(S.Current == "es" ? "[green]Idioma cambiado a Español.[/]" : "[green]Language changed to English.[/]");
         }
     }
 
@@ -682,11 +715,12 @@ internal sealed class ConsoleApp
     {
         var table = new Table().Border(TableBorder.Rounded).HideHeaders();
         table.AddColumn("").AddColumn("");
-        table.AddRow("yt-dlp", Markup.Escape(_settings.YtDlpPath ?? "(auto)"));
-        table.AddRow("ffmpeg", Markup.Escape(_settings.FfmpegPath ?? "(auto)"));
-        table.AddRow("Carpeta de destino", Markup.Escape(_settings.OutputDirectory ?? "(no definida)"));
-        table.AddRow("Resultados por búsqueda", _settings.SearchResultCount.ToString());
-        table.AddRow("Presets", $"{_settings.Presets.Count} definidos");
+        table.AddRow("yt-dlp", Markup.Escape(_settings.YtDlpPath ?? S.T("settings.auto")));
+        table.AddRow("ffmpeg", Markup.Escape(_settings.FfmpegPath ?? S.T("settings.auto")));
+        table.AddRow(S.T("settings.rowOutput"), Markup.Escape(_settings.OutputDirectory ?? S.T("settings.unset")));
+        table.AddRow(S.T("settings.rowSearchResults"), _settings.SearchResultCount.ToString());
+        table.AddRow(S.T("settings.rowLanguage"), S.Current);
+        table.AddRow(S.T("settings.rowPresets"), string.Format(S.T("settings.defined"), _settings.Presets.Count));
         AnsiConsole.Write(table);
     }
 
@@ -700,17 +734,17 @@ internal sealed class ConsoleApp
     {
         if (_settings.Presets.Count == 0)
         {
-            AnsiConsole.MarkupLine("[grey]No hay presets definidos.[/]");
+            AnsiConsole.MarkupLine(S.T("presets.nonePlain"));
             return;
         }
 
         var table = new Table().Border(TableBorder.Rounded);
-        table.AddColumn("Nombre").AddColumn("Solo audio").AddColumn("Argumentos");
+        table.AddColumn(S.T("presets.colName")).AddColumn(S.T("presets.colAudioOnly")).AddColumn(S.T("presets.colArgs"));
         foreach (var preset in _settings.Presets)
         {
             table.AddRow(
                 Markup.Escape(preset.Name),
-                preset.AudioOnly ? "sí" : "no",
+                preset.AudioOnly ? S.T("presets.yes") : S.T("presets.no"),
                 Markup.Escape(string.Join(' ', preset.Args)));
         }
 
@@ -719,7 +753,7 @@ internal sealed class ConsoleApp
 
     private void AddPreset()
     {
-        var name = AnsiConsole.Ask<string>("Nombre del preset:").Trim();
+        var name = AnsiConsole.Ask<string>(S.T("presets.namePrompt")).Trim();
         if (name.Length == 0)
         {
             return;
@@ -727,13 +761,13 @@ internal sealed class ConsoleApp
 
         if (_settings.Presets.Any(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
         {
-            AnsiConsole.MarkupLine("[red]Ya existe un preset con ese nombre.[/]");
+            AnsiConsole.MarkupLine(S.T("presets.duplicate"));
             return;
         }
 
-        var description = AnsiConsole.Ask<string>("Descripción [grey](opcional)[/]:", string.Empty).Trim();
-        var audioOnly = AnsiConsole.Confirm("¿Es un preset de solo audio (necesita ffmpeg)?", false);
-        var argsText = AnsiConsole.Ask<string>("Argumentos de yt-dlp [grey](p. ej. -f \"bv*+ba/b\")[/]:");
+        var description = AnsiConsole.Ask<string>(S.T("presets.descriptionPrompt"), string.Empty).Trim();
+        var audioOnly = AnsiConsole.Confirm(S.T("presets.audioOnlyPrompt"), false);
+        var argsText = AnsiConsole.Ask<string>(S.T("presets.argsPrompt"));
         _settings.Presets.Add(new Preset
         {
             Name = name,
@@ -742,7 +776,7 @@ internal sealed class ConsoleApp
             Args = [.. CommandLineTokenizer.Split(argsText)],
         });
         SettingsStore.Save(_settings);
-        AnsiConsole.MarkupLine("[green]Preset añadido.[/]");
+        AnsiConsole.MarkupLine(S.T("presets.added"));
     }
 
     private void RemovePreset()
@@ -754,16 +788,16 @@ internal sealed class ConsoleApp
 
         var name = AnsiConsole.Prompt(
             new SelectionPrompt<string>()
-                .Title("Preset a eliminar")
-                .AddChoices(_settings.Presets.Select(p => p.Name).Concat(["Cancelar"])));
-        if (name == "Cancelar")
+                .Title(S.T("presets.removePrompt"))
+                .AddChoices(_settings.Presets.Select(p => p.Name).Concat([ActCancel])));
+        if (name == ActCancel)
         {
             return;
         }
 
         _settings.Presets.Remove(_settings.Presets.First(p => p.Name == name));
         SettingsStore.Save(_settings);
-        AnsiConsole.MarkupLine("[green]Preset eliminado.[/]");
+        AnsiConsole.MarkupLine(S.T("presets.removed"));
     }
 
     // ---- Update flow ---------------------------------------------------------
@@ -772,21 +806,21 @@ internal sealed class ConsoleApp
     {
         if (!_tools.HasYtDlp)
         {
-            AnsiConsole.MarkupLine("[red]yt-dlp no está disponible, no se puede actualizar.[/]");
+            AnsiConsole.MarkupLine(S.T("update.notAvailable"));
             return;
         }
 
-        AnsiConsole.MarkupLine($"[grey]Ejecutando[/] yt-dlp -U [grey]en[/] {Markup.Escape(_tools.YtDlpPath!)} …");
+        AnsiConsole.MarkupLine(string.Format(S.T("update.running"), Markup.Escape(_tools.YtDlpPath!)));
         var exitCode = await _client.UpdateAsync(line => AnsiConsole.MarkupLine($"[grey]{Markup.Escape(line)}[/]"))
             .ConfigureAwait(true);
 
         if (exitCode == 0)
         {
-            AnsiConsole.MarkupLine("[green]Actualización finalizada.[/]");
+            AnsiConsole.MarkupLine(S.T("update.done"));
         }
         else
         {
-            AnsiConsole.MarkupLineInterpolated($"[red]yt-dlp -U terminó con código {exitCode}.[/]");
+            AnsiConsole.MarkupLine(string.Format(S.T("update.failed"), exitCode));
         }
     }
 
@@ -815,7 +849,7 @@ internal sealed class ConsoleApp
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            AnsiConsole.MarkupLine($"[red]No se pudo abrir la carpeta:[/] {Markup.Escape(dir)}");
+            AnsiConsole.MarkupLine(string.Format(S.T("folder.openFailed"), Markup.Escape(dir)));
         }
     }
 

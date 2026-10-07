@@ -1,4 +1,5 @@
 using Spectre.Console;
+using YtDlpWrapper.Localization;
 using YtDlpWrapper.Settings;
 
 namespace YtDlpWrapper.Services;
@@ -14,14 +15,15 @@ public static class FirstRun
         if (!tools.HasYtDlp && File.Exists(ToolLocator.LegacyYtDlpPath))
         {
             var copy = AnsiConsole.Confirm(
-                $"yt-dlp no está en [cyan]{tools.ToolsDirectory}[/]. ¿Copiarlo desde [cyan]{ToolLocator.LegacyYtDlpPath}[/]?",
+                string.Format(S.T("firstrun.copyPrompt"), Markup.Escape(tools.ToolsDirectory ?? ""), Markup.Escape(ToolLocator.LegacyYtDlpPath)),
                 defaultValue: true);
             if (copy)
             {
                 Directory.CreateDirectory(tools.ToolsDirectory!);
                 File.Copy(ToolLocator.LegacyYtDlpPath, Path.Combine(tools.ToolsDirectory!, "yt-dlp.exe"), overwrite: true);
                 tools = ToolLocator.Locate(settings);
-                AnsiConsole.MarkupLine($"[green]Copiado a {Markup.Escape(Path.Combine(tools.ToolsDirectory!, "yt-dlp.exe"))}.[/]");
+                AnsiConsole.MarkupLine(
+                    string.Format(S.T("firstrun.copied"), Markup.Escape(Path.Combine(tools.ToolsDirectory!, "yt-dlp.exe"))));
             }
         }
 

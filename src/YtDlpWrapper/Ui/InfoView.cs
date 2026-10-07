@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Spectre.Console;
+using YtDlpWrapper.Localization;
 
 namespace YtDlpWrapper.Ui;
 
-/// <summary>Renders the metadata returned by --dump-single-json as a table.</summary>
+/// <summary>Renders the metadata returned by --dump-single-json as a table.
+/// User-facing text comes from the localization dictionary (<see cref="S"/>).</summary>
 public static class InfoView
 {
     public static void Show(string json)
@@ -22,11 +24,11 @@ public static class InfoView
         AnsiConsole.MarkupLine($"[bold cyan]{Markup.Escape(title)}[/]");
 
         var table = new Table().Border(TableBorder.Rounded).HideHeaders();
-        table.AddColumn("Campo").AddColumn("Valor");
-        table.AddRow("Canal", Markup.Escape(GetString(root, "uploader")));
-        table.AddRow("Duración", FormatDuration(root));
-        table.AddRow("Origen", Markup.Escape(GetString(root, "extractor_key")));
-        table.AddRow("URL", Markup.Escape(GetString(root, "webpage_url")));
+        table.AddColumn(S.T("info.colField")).AddColumn(S.T("info.colValue"));
+        table.AddRow(S.T("info.rowChannel"), Markup.Escape(GetString(root, "uploader")));
+        table.AddRow(S.T("info.rowDuration"), FormatDuration(root));
+        table.AddRow(S.T("info.rowOrigin"), Markup.Escape(GetString(root, "extractor_key")));
+        table.AddRow(S.T("info.rowUrl"), Markup.Escape(GetString(root, "webpage_url")));
         AnsiConsole.Write(table);
 
         if (root.TryGetProperty("formats", out var formats) && formats.ValueKind == JsonValueKind.Array)
@@ -38,26 +40,26 @@ public static class InfoView
     private static void ShowPlaylist(JsonElement entries)
     {
         var list = entries.EnumerateArray().ToList();
-        AnsiConsole.MarkupLine($"[bold cyan]Playlist[/] con [cyan]{list.Count}[/] videos");
+        AnsiConsole.MarkupLine(string.Format(S.T("info.playlist"), list.Count));
         foreach (var entry in list.Take(10))
         {
             var title = entry.TryGetProperty("title", out var t) && t.ValueKind == JsonValueKind.String
-                ? t.GetString() ?? "(sin título)"
-                : "(sin título)";
+                ? t.GetString() ?? S.T("info.noTitle")
+                : S.T("info.noTitle");
             AnsiConsole.MarkupLine($" • {Markup.Escape(title)}");
         }
 
         if (list.Count > 10)
         {
-            AnsiConsole.MarkupLineInterpolated($"[grey]… y {list.Count - 10} más[/]");
+            AnsiConsole.MarkupLineInterpolated($"[grey]… +{list.Count - 10}[/]");
         }
     }
 
     private static void ShowFormats(JsonElement formats)
     {
         var table = new Table().Border(TableBorder.Rounded);
-        table.Title("Formatos");
-        table.AddColumn("ID").AddColumn("Ext").AddColumn("Resolución").AddColumn("FPS").AddColumn("Audio").AddColumn("Tamaño");
+        table.Title(S.T("info.formatsTitle"));
+        table.AddColumn("ID").AddColumn("Ext").AddColumn(S.T("info.colResolution")).AddColumn("FPS").AddColumn("Audio").AddColumn(S.T("info.colSize"));
 
         var shown = 0;
         foreach (var format in formats.EnumerateArray().Reverse())

@@ -1,21 +1,36 @@
 # YtDlpWrapper
 
-An interactive Spanish-language console wrapper around [yt-dlp](https://github.com/yt-dlp/yt-dlp).
-Instead of remembering yt-dlp flags, pick options from a menu: download with presets,
-queue URLs, inspect a video before downloading, and update yt-dlp itself.
+An interactive console wrapper around [yt-dlp](https://github.com/yt-dlp/yt-dlp).
+Instead of remembering yt-dlp flags, pick options from a menu: search by name,
+download with presets, queue URLs, inspect a video before downloading, and update
+yt-dlp itself. UI available in Spanish and English.
+
+> **Disclaimer:** this tool is not affiliated with, endorsed by, or sponsored by
+> YouTube, Google, or the yt-dlp project. yt-dlp and ffmpeg are not included with
+> this repository. You are responsible for complying with the terms of service of
+> the sites you download from and with applicable copyright law. Download only
+> content you own or that is licensed for that purpose.
+>
+> **Aviso:** esta herramienta no está afiliada, respaldada ni patrocinada por
+> YouTube, Google ni el proyecto yt-dlp. yt-dlp y ffmpeg no se incluyen en este
+> repositorio. Eres responsable de cumplir los términos de servicio de los sitios
+> de los que descargues y la ley de copyright aplicable. Descarga solo contenido
+> propio o con licencia que lo permita.
 
 ## Features
 
+- **Search by name** — type a song or video name and pick from the top results
+  (yt-dlp `ytsearchN:` with `--flat-playlist`, YouTube). Select one or several
+  results, then inspect, download immediately, or push to the queue as resolved
+  watch URLs.
 - **Download URL(s)** — paste one or more URLs, pick a preset, optionally inspect each
   URL first, then download immediately or push to the queue. Live progress bar.
-- **Search by name** — type a song or video name and pick from the top results
-  (yt-dlp `ytsearchN:` with `--flat-playlist`, YouTube). The chosen result can be
-  inspected, downloaded immediately, or pushed to the queue as its resolved watch URL.
 - **Download queue** — persistent (survives restarts), processed one by one, with
   retry for failed items.
 - **URL info** — title, channel, duration and available formats via `--dump-single-json`.
-- **Settings** — output folder, tool paths, results per search (1–20, default 10), and
-  user-defined presets, stored as JSON
+- **Open downloads folder** — opens the destination folder in Windows Explorer.
+- **Settings** — output folder, tool paths, UI language (Spanish/English), results
+  per search (1–20, default 10), and user-defined presets, stored as JSON
   at `%AppData%\YtDlpWrapper\settings.json`.
 - **Update yt-dlp** — runs `yt-dlp -U` in place.
 
@@ -75,6 +90,7 @@ src/YtDlpWrapper/
                 CommandLineTokenizer, YtDlpClient (process wrapper),
                 MediaQuery + SearchParser (name-based search),
                 DownloadQueue + QueueStore
+  Localization/ S (user-facing strings, Spanish/English)
   Ui/           ConsoleApp (Spectre.Console menu), InfoView
 tests/          xUnit tests for the pure logic (args, parsing, stores, queue)
 ```

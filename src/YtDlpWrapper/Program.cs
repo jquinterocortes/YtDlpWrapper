@@ -1,5 +1,6 @@
 using System.Text;
 using Spectre.Console;
+using YtDlpWrapper.Localization;
 using YtDlpWrapper.Services;
 using YtDlpWrapper.Settings;
 using YtDlpWrapper.Ui;
@@ -13,6 +14,9 @@ internal static class Program
         Console.OutputEncoding = Encoding.UTF8;
 
         var settings = SettingsStore.Load();
+        S.Current = S.SupportedLanguages.Contains(settings.Language, StringComparer.OrdinalIgnoreCase)
+            ? settings.Language.ToLowerInvariant()
+            : "es";
         var tools = ToolLocator.Locate(settings);
 
         // Non-interactive diagnostics: YtDlpWrapper --check-tools
@@ -27,7 +31,7 @@ internal static class Program
 
             if (!tools.HasYtDlp)
             {
-                AnsiConsole.MarkupLine("[red]yt-dlp.exe no se encontró. Revisa docs/setup-tools.md y vuelve a intentarlo.[/]");
+                AnsiConsole.MarkupLine(S.T("program.ytDlpNotFound"));
                 return 1;
             }
 
@@ -38,7 +42,7 @@ internal static class Program
         }
         catch (InvalidOperationException ex)
         {
-            AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
+            AnsiConsole.MarkupLine(string.Format(S.T("program.error"), Markup.Escape(ex.Message)));
             return 1;
         }
 
