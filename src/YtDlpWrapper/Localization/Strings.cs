@@ -172,6 +172,10 @@ public static class S
         // Open downloads folder
         ["folder.openFailed"] = "[red]No se pudo abrir la carpeta:[/] {0}",
 
+        // Key navigation hints
+        ["nav.hintSingle"] = "[grey](↑/↓ mover · → o enter elegir · esc o ← volver)[/]",
+        ["nav.hintMulti"] = "[grey](↑/↓ mover · espacio marcar · a = alternar todo · enter confirmar · esc o ← cancelar)[/]",
+
         // First run
         ["firstrun.copyPrompt"] = "yt-dlp no está en [cyan]{0}[/]. ¿Copiarlo desde [cyan]{1}[/]?",
         ["firstrun.copied"] = "[green]Copiado a {0}.[/]",
@@ -325,6 +329,10 @@ public static class S
 
         // Open downloads folder
         ["folder.openFailed"] = "[red]Could not open folder:[/] {0}",
+
+        // Key navigation hints
+        ["nav.hintSingle"] = "[grey](↑/↓ move · → or enter select · esc or ← back)[/]",
+        ["nav.hintMulti"] = "[grey](↑/↓ move · space mark · a = toggle all · enter confirm · esc or ← cancel)[/]",
 
         // First run
         ["firstrun.copyPrompt"] = "yt-dlp is not in [cyan]{0}[/]. Copy it from [cyan]{1}[/]?",

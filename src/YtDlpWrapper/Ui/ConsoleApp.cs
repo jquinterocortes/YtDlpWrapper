@@ -25,7 +25,6 @@ internal sealed class ConsoleApp
     private static string ActDownloadNow => S.T("action.downloadNow");
     private static string ActEnqueue => S.T("action.enqueue");
     private static string ActCancel => S.T("action.cancel");
-    private static string ActBack => S.T("action.back");
 
     private readonly YtDlpClient _client;
     private readonly AppSettings _settings;
@@ -46,43 +45,41 @@ internal sealed class ConsoleApp
 
         while (true)
         {
-            var choice = AnsiConsole.Prompt(
-                new SelectionPrompt<string>()
-                    .Title(S.T("menu.title"))
-                    .PageSize(8)
-                    .AddChoices(OptSearch, OptDownload, OptQueue, OptInfo, OptSettings, OptOpenDownloads, OptUpdate, OptExit));
+            var idx = KeyNav.Select(
+                S.T("menu.title"),
+                [OptSearch, OptDownload, OptQueue, OptInfo, OptSettings, OptOpenDownloads, OptUpdate, OptExit]);
 
-            if (choice == OptDownload)
-            {
-                await DownloadFlowAsync().ConfigureAwait(true);
-            }
-            else if (choice == OptSearch)
-            {
-                await SearchFlowAsync().ConfigureAwait(true);
-            }
-            else if (choice == OptQueue)
-            {
-                await QueueFlowAsync().ConfigureAwait(true);
-            }
-            else if (choice == OptInfo)
-            {
-                await InfoFlowAsync().ConfigureAwait(true);
-            }
-            else if (choice == OptSettings)
-            {
-                SettingsFlow();
-            }
-            else if (choice == OptOpenDownloads)
-            {
-                OpenDownloadsFolder();
-            }
-            else if (choice == OptUpdate)
-            {
-                await UpdateFlowAsync().ConfigureAwait(true);
-            }
-            else if (choice == OptExit)
+            // Esc/Left on the main menu exits the app; the queue stays persisted.
+            if (idx < 0)
             {
                 return;
+            }
+
+            switch (idx)
+            {
+                case 1:
+                    await DownloadFlowAsync().ConfigureAwait(true);
+                    break;
+                case 0:
+                    await SearchFlowAsync().ConfigureAwait(true);
+                    break;
+                case 2:
+                    await QueueFlowAsync().ConfigureAwait(true);
+                    break;
+                case 3:
+                    await InfoFlowAsync().ConfigureAwait(true);
+                    break;
+                case 4:
+                    SettingsFlow();
+                    break;
+                case 5:
+                    OpenDownloadsFolder();
+                    break;
+                case 6:
+                    await UpdateFlowAsync().ConfigureAwait(true);
+                    break;
+                default:
+                    return;
             }
         }
     }
@@ -150,19 +147,18 @@ internal sealed class ConsoleApp
             }
         }
 
-        var action = AnsiConsole.Prompt(
-            new SelectionPrompt<string>()
-                .Title(S.T("download.whatTodo"))
-                .AddChoices(ActDownloadNow, ActEnqueue, ActCancel));
+        var actionIdx = KeyNav.Select(
+            S.T("download.whatTodo"),
+            [ActDownloadNow, ActEnqueue, ActCancel]);
 
-        if (action == ActDownloadNow)
+        if (actionIdx == 0)
         {
             foreach (var url in urls)
             {
                 await DownloadWithProgressAsync(url, preset).ConfigureAwait(true);
             }
         }
-        else if (action == ActEnqueue)
+        else if (actionIdx == 1)
         {
             foreach (var url in urls)
             {
@@ -260,11 +256,9 @@ internal sealed class ConsoleApp
             return null;
         }
 
-        var name = AnsiConsole.Prompt(
-            new SelectionPrompt<string>()
-                .Title(title)
-                .AddChoices(_settings.Presets.Select(p => p.Name).Concat([ActCancel])));
-        return name == ActCancel ? null : _settings.Presets.First(p => p.Name == name);
+        var names = _settings.Presets.Select(p => p.Name).ToList();
+        var idx = KeyNav.Select(title, names, pageSize: _settings.Presets.Count + 1);
+        return idx < 0 ? null : _settings.Presets[idx];
     }
 
     private bool EnsureFfmpegForAudio(Preset preset)
@@ -318,30 +312,22 @@ internal sealed class ConsoleApp
         var labels = results
             .Select((r, i) => (Label: $"{i + 1}. {FormatSearchChoice(r)}", Result: r))
             .ToList();
-        var selectedLabels = AnsiConsole.Prompt(
-            new MultiSelectionPrompt<string>()
-                .Title(string.Format(S.T("search.resultsTitle"), results.Count))
-                .Required()
-                .PageSize(10)
-                .InstructionsText(S.T("search.instructions"))
-                .AddChoices(new[] { ActCancel }.Concat(labels.Select(l => l.Label))));
+        var selectedIdxs = KeyNav.SelectMany(
+            string.Format(S.T("search.resultsTitle"), results.Count),
+            labels.Select(l => l.Label).ToList());
 
-        if (selectedLabels.Count == 0 || selectedLabels.Contains(ActCancel))
+        if (selectedIdxs is null || selectedIdxs.Count == 0)
         {
             return;
         }
 
-        var selected = labels
-            .Where(l => selectedLabels.Contains(l.Label))
-            .Select(l => l.Result)
-            .ToList();
+        var selected = selectedIdxs.Select(i => labels[i].Result).ToList();
         AnsiConsole.MarkupLine(string.Format(S.T("search.selected"), selected.Count));
 
-        var action = AnsiConsole.Prompt(
-            new SelectionPrompt<string>()
-                .Title(S.T("search.whatTodo"))
-                .AddChoices(ActDownloadNow, ActEnqueue, ActCancel));
-        if (action == ActDownloadNow)
+        var actionIdx = KeyNav.Select(
+            S.T("search.whatTodo"),
+            [ActDownloadNow, ActEnqueue, ActCancel]);
+        if (actionIdx == 0)
         {
             var preset = SelectPreset(S.T("download.presetPrompt"));
             if (preset is null || !EnsureFfmpegForAudio(preset))
@@ -355,7 +341,7 @@ internal sealed class ConsoleApp
                 await DownloadWithProgressAsync(result.Url, preset).ConfigureAwait(true);
             }
         }
-        else if (action == ActEnqueue)
+        else if (actionIdx == 1)
         {
             var preset = SelectPreset(S.T("search.presetForItems"));
             if (preset is null)
@@ -394,43 +380,48 @@ internal sealed class ConsoleApp
         while (true)
         {
             RenderQueue();
-            var action = AnsiConsole.Prompt(
-                new SelectionPrompt<string>()
-                    .Title(S.T("queue.title"))
-                    .AddChoices(
-                        S.T("queue.optProcess"),
-                        S.T("queue.optRetry"),
-                        S.T("queue.optAdd"),
-                        S.T("queue.optRemove"),
-                        S.T("queue.optClearDone"),
-                        S.T("queue.optClearAll"),
-                        ActBack));
+            var actionIdx = KeyNav.Select(
+                S.T("queue.title"),
+                [
+                    S.T("queue.optProcess"),
+                    S.T("queue.optRetry"),
+                    S.T("queue.optAdd"),
+                    S.T("queue.optRemove"),
+                    S.T("queue.optClearDone"),
+                    S.T("queue.optClearAll"),
+                ]);
 
-            switch (action)
+            if (actionIdx == 0)
             {
-                case var _ when action == S.T("queue.optProcess"):
-                    await ProcessQueueAsync().ConfigureAwait(true);
-                    break;
-                case var _ when action == S.T("queue.optRetry"):
-                    _queue.RetryFailed();
-                    QueueStore.Save(_queue);
-                    break;
-                case var _ when action == S.T("queue.optAdd"):
-                    AddToQueueFlow();
-                    break;
-                case var _ when action == S.T("queue.optRemove"):
-                    RemoveQueueItem();
-                    break;
-                case var _ when action == S.T("queue.optClearDone"):
-                    _queue.ClearFinished();
-                    QueueStore.Save(_queue);
-                    break;
-                case var _ when action == S.T("queue.optClearAll"):
-                    _queue.Clear();
-                    QueueStore.Save(_queue);
-                    break;
-                case var _ when action == ActBack:
-                    return;
+                await ProcessQueueAsync().ConfigureAwait(true);
+            }
+            else if (actionIdx == 1)
+            {
+                _queue.RetryFailed();
+                QueueStore.Save(_queue);
+            }
+            else if (actionIdx == 2)
+            {
+                AddToQueueFlow();
+            }
+            else if (actionIdx == 3)
+            {
+                RemoveQueueItem();
+            }
+            else if (actionIdx == 4)
+            {
+                _queue.ClearFinished();
+                QueueStore.Save(_queue);
+            }
+            else if (actionIdx == 5)
+            {
+                _queue.Clear();
+                QueueStore.Save(_queue);
+            }
+            else
+            {
+                // Esc/Left goes back to the main menu.
+                return;
             }
         }
     }
@@ -567,17 +558,14 @@ internal sealed class ConsoleApp
             return;
         }
 
-        var label = AnsiConsole.Prompt(
-            new SelectionPrompt<string>()
-                .Title(S.T("queue.itemToRemove"))
-                .AddChoices(_queue.Items.Select((item, i) => $"{i + 1}. {PrettyUrl(item.Url)}").Concat([ActCancel])));
-        if (label == ActCancel)
+        var labels = _queue.Items.Select((item, i) => $"{i + 1}. {PrettyUrl(item.Url)}").ToList();
+        var idx = KeyNav.Select(S.T("queue.itemToRemove"), labels, pageSize: 10);
+        if (idx < 0)
         {
             return;
         }
 
-        var index = int.Parse(label[..label.IndexOf('.')], CultureInfo.InvariantCulture) - 1;
-        _queue.Remove(_queue.Items[index]);
+        _queue.Remove(_queue.Items[idx]);
         QueueStore.Save(_queue);
     }
 
@@ -624,70 +612,76 @@ internal sealed class ConsoleApp
         while (true)
         {
             RenderSettings();
-            var action = AnsiConsole.Prompt(
-                new SelectionPrompt<string>()
-                    .Title(S.T("settings.title"))
-                    .AddChoices(
-                        S.T("settings.optOutput"),
-                        S.T("settings.optSearchResults"),
-                        S.T("settings.optLanguage"),
-                        S.T("settings.optYtDlpPath"),
-                        S.T("settings.optFfmpegPath"),
-                        S.T("settings.optViewPresets"),
-                        S.T("settings.optAddPreset"),
-                        S.T("settings.optRemovePreset"),
-                        S.T("settings.optResetPresets"),
-                        ActBack));
+            var actionIdx = KeyNav.Select(
+                S.T("settings.title"),
+                [
+                    S.T("settings.optOutput"),
+                    S.T("settings.optSearchResults"),
+                    S.T("settings.optLanguage"),
+                    S.T("settings.optYtDlpPath"),
+                    S.T("settings.optFfmpegPath"),
+                    S.T("settings.optViewPresets"),
+                    S.T("settings.optAddPreset"),
+                    S.T("settings.optRemovePreset"),
+                    S.T("settings.optResetPresets"),
+                ]);
 
-            switch (action)
+            if (actionIdx == 0)
             {
-                case var _ when action == S.T("settings.optOutput"):
-                    _settings.OutputDirectory = AnsiConsole.Ask<string>(S.T("settings.outputPrompt"), _settings.OutputDirectory ?? string.Empty).Trim();
-                    if (_settings.OutputDirectory.Length > 0)
-                    {
-                        Directory.CreateDirectory(_settings.OutputDirectory);
-                        SettingsStore.Save(_settings);
-                    }
-
-                    break;
-                case var _ when action == S.T("settings.optSearchResults"):
-                    _settings.SearchResultCount = AnsiConsole.Ask(
-                        S.T("settings.searchResultsPrompt"),
-                        _settings.SearchResultCount);
-                    _settings.SearchResultCount = Math.Clamp(_settings.SearchResultCount, 1, 20);
+                _settings.OutputDirectory = AnsiConsole.Ask<string>(S.T("settings.outputPrompt"), _settings.OutputDirectory ?? string.Empty).Trim();
+                if (_settings.OutputDirectory.Length > 0)
+                {
+                    Directory.CreateDirectory(_settings.OutputDirectory);
                     SettingsStore.Save(_settings);
-                    break;
-                case var _ when action == S.T("settings.optLanguage"):
-                    ChangeLanguage();
-                    break;
-                case var _ when action == S.T("settings.optYtDlpPath"):
-                    _settings.YtDlpPath = AskOptionalPath(S.T("settings.ytDlpPathPrompt"), _settings.YtDlpPath);
+                }
+            }
+            else if (actionIdx == 1)
+            {
+                _settings.SearchResultCount = AnsiConsole.Ask(
+                    S.T("settings.searchResultsPrompt"),
+                    _settings.SearchResultCount);
+                _settings.SearchResultCount = Math.Clamp(_settings.SearchResultCount, 1, 20);
+                SettingsStore.Save(_settings);
+            }
+            else if (actionIdx == 2)
+            {
+                ChangeLanguage();
+            }
+            else if (actionIdx == 3)
+            {
+                _settings.YtDlpPath = AskOptionalPath(S.T("settings.ytDlpPathPrompt"), _settings.YtDlpPath);
+                SettingsStore.Save(_settings);
+            }
+            else if (actionIdx == 4)
+            {
+                _settings.FfmpegPath = AskOptionalPath(S.T("settings.ffmpegPathPrompt"), _settings.FfmpegPath);
+                SettingsStore.Save(_settings);
+            }
+            else if (actionIdx == 5)
+            {
+                RenderPresets();
+            }
+            else if (actionIdx == 6)
+            {
+                AddPreset();
+            }
+            else if (actionIdx == 7)
+            {
+                RemovePreset();
+            }
+            else if (actionIdx == 8)
+            {
+                if (AnsiConsole.Confirm(S.T("settings.resetConfirm"), false))
+                {
+                    _settings.Presets = PresetDefaults.Create();
                     SettingsStore.Save(_settings);
-                    break;
-                case var _ when action == S.T("settings.optFfmpegPath"):
-                    _settings.FfmpegPath = AskOptionalPath(S.T("settings.ffmpegPathPrompt"), _settings.FfmpegPath);
-                    SettingsStore.Save(_settings);
-                    break;
-                case var _ when action == S.T("settings.optViewPresets"):
-                    RenderPresets();
-                    break;
-                case var _ when action == S.T("settings.optAddPreset"):
-                    AddPreset();
-                    break;
-                case var _ when action == S.T("settings.optRemovePreset"):
-                    RemovePreset();
-                    break;
-                case var _ when action == S.T("settings.optResetPresets"):
-                    if (AnsiConsole.Confirm(S.T("settings.resetConfirm"), false))
-                    {
-                        _settings.Presets = PresetDefaults.Create();
-                        SettingsStore.Save(_settings);
-                        AnsiConsole.MarkupLine(S.T("settings.presetsRestored"));
-                    }
-
-                    break;
-                case var _ when action == ActBack:
-                    return;
+                    AnsiConsole.MarkupLine(S.T("settings.presetsRestored"));
+                }
+            }
+            else
+            {
+                // Esc/Left goes back to the main menu.
+                return;
             }
         }
     }
@@ -696,12 +690,13 @@ internal sealed class ConsoleApp
     private void ChangeLanguage()
     {
         var languages = new[] { (Code: "es", Name: "Español"), (Code: "en", Name: "English") };
-        var selected = AnsiConsole.Prompt(
-            new SelectionPrompt<string>()
-                .Title(S.T("settings.languagePrompt"))
-                .AddChoices(languages.Select(l => l.Name)));
+        var idx = KeyNav.Select(S.T("settings.languagePrompt"), languages.Select(l => l.Name).ToList(), pageSize: 3);
+        if (idx < 0)
+        {
+            return;
+        }
 
-        var code = languages.First(l => l.Name == selected).Code;
+        var code = languages[idx].Code;
         if (S.SupportedLanguages.Contains(code, StringComparer.OrdinalIgnoreCase))
         {
             S.Current = code;
@@ -786,16 +781,14 @@ internal sealed class ConsoleApp
             return;
         }
 
-        var name = AnsiConsole.Prompt(
-            new SelectionPrompt<string>()
-                .Title(S.T("presets.removePrompt"))
-                .AddChoices(_settings.Presets.Select(p => p.Name).Concat([ActCancel])));
-        if (name == ActCancel)
+        var names = _settings.Presets.Select(p => p.Name).ToList();
+        var idx = KeyNav.Select(S.T("presets.removePrompt"), names, pageSize: names.Count + 1);
+        if (idx < 0)
         {
             return;
         }
 
-        _settings.Presets.Remove(_settings.Presets.First(p => p.Name == name));
+        _settings.Presets.RemoveAt(idx);
         SettingsStore.Save(_settings);
         AnsiConsole.MarkupLine(S.T("presets.removed"));
     }

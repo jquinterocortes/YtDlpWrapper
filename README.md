@@ -29,6 +29,9 @@ yt-dlp itself. UI available in Spanish and English.
   retry for failed items.
 - **URL info** — title, channel, duration and available formats via `--dump-single-json`.
 - **Open downloads folder** — opens the destination folder in Windows Explorer.
+- **Keyboard navigation** — every menu works with ↑/↓ to move, → or Enter to
+  select, and Esc or ← to go back. In multi-select: Space marks, A toggles all.
+  Pressing Esc on the main menu exits the app.
 - **Settings** — output folder, tool paths, UI language (Spanish/English), results
   per search (1–20, default 10), and user-defined presets, stored as JSON
   at `%AppData%\YtDlpWrapper\settings.json`.
@@ -91,7 +94,8 @@ src/YtDlpWrapper/
                 MediaQuery + SearchParser (name-based search),
                 DownloadQueue + QueueStore
   Localization/ S (user-facing strings, Spanish/English)
-  Ui/           ConsoleApp (Spectre.Console menu), InfoView
+  Ui/           ConsoleApp (Spectre.Console menu), InfoView, KeyNav
+                (arrow/Esc menu navigation)
 tests/          xUnit tests for the pure logic (args, parsing, stores, queue)
 ```
 
