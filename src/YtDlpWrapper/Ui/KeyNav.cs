@@ -71,6 +71,9 @@ public static class KeyNav
                 }
             });
 
+            // End the frame's last line, then leave one blank line of breathing room
+            // so the next screen does not glue itself under the menu.
+            AnsiConsole.WriteLine();
             AnsiConsole.WriteLine();
             return window.Result;
         }
@@ -163,9 +166,11 @@ public static class KeyNav
             if (window.MultiResult is null)
             {
                 AnsiConsole.WriteLine();
+                AnsiConsole.WriteLine();
                 return null;
             }
 
+            AnsiConsole.WriteLine();
             AnsiConsole.WriteLine();
             return window.MultiResult;
         }
@@ -227,9 +232,9 @@ public static class KeyNav
         return new Rows(rows);
     }
 
-    /// <summary>Highlight for the focused row: blue background, white text — the same
-    /// look as Spectre's built-in prompts.</summary>
-    private static readonly Style SelectedRow = new(foreground: Color.White, background: Color.Blue);
+    /// <summary>Highlight for the focused row: blue background only, so the markup
+    /// colors inside each item (greys, channel names, durations) stay readable.</summary>
+    private static readonly Style SelectedRow = new(background: Color.Blue);
 
     private static bool IsInteractive() =>
         AnsiConsole.Profile.Capabilities.Interactive && !Console.IsInputRedirected;
