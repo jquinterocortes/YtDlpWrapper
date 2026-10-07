@@ -18,6 +18,18 @@ public static class YtDlpArgs
         "--", url,
     ];
 
+    /// <summary>Builds "flat" search args: <c>ytsearchN:</c> with <c>--flat-playlist</c>
+    /// returns one JSON entry per result (title/url/etc.) without resolving each video,
+    /// which keeps the search fast.</summary>
+    public static IReadOnlyList<string> BuildFlatSearchArgs(string searchTerm) =>
+    [
+        "--no-warnings",
+        "--color", "never",
+        "--flat-playlist",
+        "--dump-single-json",
+        "--", searchTerm,
+    ];
+
     public static IReadOnlyList<string> BuildDownloadArgs(Preset preset, string url, string outputDir)
     {
         List<string> args =

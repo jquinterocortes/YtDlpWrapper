@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Spectre.Console;
@@ -11,9 +12,11 @@ namespace YtDlpWrapper.Ui;
 internal sealed class ConsoleApp
 {
     private const string OptDownload = "Descargar URL(s)";
+    private const string OptSearch = "Buscar por nombre";
     private const string OptQueue = "Cola de descargas";
     private const string OptInfo = "Ver info de una URL";
     private const string OptSettings = "Configuración";
+    private const string OptOpenDownloads = "Abrir carpeta de descargas";
     private const string OptUpdate = "Actualizar yt-dlp";
     private const string OptExit = "Salir";
 
@@ -40,12 +43,15 @@ internal sealed class ConsoleApp
                 new SelectionPrompt<string>()
                     .Title("[yellow]Menú principal[/]")
                     .PageSize(8)
-                    .AddChoices(OptDownload, OptQueue, OptInfo, OptSettings, OptUpdate, OptExit));
+                    .AddChoices(OptSearch, OptDownload, OptQueue, OptInfo, OptSettings, OptOpenDownloads, OptUpdate, OptExit));
 
             switch (choice)
             {
                 case OptDownload:
                     await DownloadFlowAsync().ConfigureAwait(true);
+                    break;
+                case OptSearch:
+                    await SearchFlowAsync().ConfigureAwait(true);
                     break;
                 case OptQueue:
                     await QueueFlowAsync().ConfigureAwait(true);
@@ -55,6 +61,9 @@ internal sealed class ConsoleApp
                     break;
                 case OptSettings:
                     SettingsFlow();
+                    break;
+                case OptOpenDownloads:
+                    OpenDownloadsFolder();
                     break;
                 case OptUpdate:
                     await UpdateFlowAsync().ConfigureAwait(true);
@@ -163,9 +172,15 @@ internal sealed class ConsoleApp
             .StartAsync(async ctx =>
             {
                 var task = ctx.AddTask($"[cyan]{Markup.Escape(label)}[/]", maxValue: 100);
+                var errors = new List<string>();
                 var exitCode = await _client
                     .DownloadAsync(preset, url, outputDir, line =>
                     {
+                        if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            errors.Add(line);
+                        }
+
                         var percent = YtDlpProgressParser.TryParsePercent(line);
                         if (percent is not null)
                         {
@@ -184,6 +199,15 @@ internal sealed class ConsoleApp
                 else
                 {
                     AnsiConsole.MarkupLine($"[red]✘ Falló (código {exitCode}):[/] {Markup.Escape(label)}");
+                    foreach (var error in errors.Take(3))
+                    {
+                        AnsiConsole.MarkupLine($"  [red]{Markup.Escape(error)}[/]");
+                    }
+
+                    if (errors.Count == 0)
+                    {
+                        AnsiConsole.MarkupLine("  [grey](yt-dlp no reportó detalles; reintenta o revisa la URL)[/]");
+                    }
                 }
             })
             .ConfigureAwait(true);
@@ -195,7 +219,7 @@ internal sealed class ConsoleApp
         List<string> urls = [];
         while (true)
         {
-            var line = AnsiConsole.Ask<string>("URL [grey](vacío para terminar)[/]:", string.Empty).Trim();
+            var line = PromptLine("URL [grey](vacío para terminar)[/]:");
             if (line.Length == 0)
             {
                 return urls;
@@ -206,6 +230,14 @@ internal sealed class ConsoleApp
                 urls.Add(line);
             }
         }
+    }
+
+    /// <summary>Reads a line of free text with Console.ReadLine so Windows Terminal's
+    /// Ctrl+V paste works. Spectre's readline swallows the paste shortcut in raw mode.</summary>
+    private static string PromptLine(string markupPrompt)
+    {
+        AnsiConsole.Markup(markupPrompt);
+        return Console.ReadLine()?.Trim() ?? string.Empty;
     }
 
     private Preset? SelectPreset(string title)
@@ -235,6 +267,120 @@ internal sealed class ConsoleApp
             $"[grey]Colócalo en [cyan]{Markup.Escape(_tools.ToolsDirectory ?? "")}[/] o define su ruta en Configuración. Ver docs/setup-tools.md.[/]");
         return false;
     }
+
+    // ---- Search flow ---------------------------------------------------------
+
+    /// <summary>Searches YouTube by name (yt-dlp <c>ytsearchN:</c>), lets the user pick
+    /// one or more results, then reuses the normal info/download flows with the resolved
+    /// watch URLs.</summary>
+    private async Task SearchFlowAsync()
+    {
+        var text = PromptLine("¿Qué buscas? [grey](nombre de video o canción)[/]:");
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        var searchTerm = MediaQuery.ToYtSearchTerm(text, _settings.SearchResultCount);
+        IReadOnlyList<SearchResult> results = [];
+        try
+        {
+            await AnsiConsole.Status()
+                .StartAsync("Buscando…", async _ =>
+                {
+                    results = await _client.SearchAsync(searchTerm).ConfigureAwait(true);
+                })
+                .ConfigureAwait(true);
+        }
+        catch (InvalidOperationException ex)
+        {
+            AnsiConsole.MarkupLine($"[red]La búsqueda falló:[/] {Markup.Escape(ex.Message)}");
+            return;
+        }
+
+        if (results.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[yellow]Sin resultados. Prueba con otras palabras.[/]");
+            return;
+        }
+
+        var labels = results
+            .Select((r, i) => (Label: $"{i + 1}. {FormatSearchChoice(r)}", Result: r))
+            .ToList();
+        var selectedLabels = AnsiConsole.Prompt(
+            new MultiSelectionPrompt<string>()
+                .Title($"[yellow]{results.Count} resultado(s)[/] — marca con [cyan]espacio[/], confirma con [cyan]enter[/]")
+                .Required()
+                .PageSize(10)
+                .InstructionsText("[grey](espacio = marcar, enter = confirmar, a = alternar todo)[/]")
+                .AddChoices(new[] { "Cancelar" }.Concat(labels.Select(l => l.Label))));
+
+        if (selectedLabels.Count == 0 || selectedLabels.Contains("Cancelar"))
+        {
+            return;
+        }
+
+        var selected = labels
+            .Where(l => selectedLabels.Contains(l.Label))
+            .Select(l => l.Result)
+            .ToList();
+        AnsiConsole.MarkupLineInterpolated($"[grey]{selected.Count} resultado(s) seleccionado(s).[/]");
+
+        var action = AnsiConsole.Prompt(
+            new SelectionPrompt<string>()
+                .Title("¿Qué hacemos con los resultados?")
+                .AddChoices("Descargar ahora", "Enviar a la cola", "Cancelar"));
+        switch (action)
+        {
+            case "Descargar ahora":
+            {
+                var preset = SelectPreset("Preset para esta descarga");
+                if (preset is null || !EnsureFfmpegForAudio(preset))
+                {
+                    return;
+                }
+
+                foreach (var result in selected)
+                {
+                    AnsiConsole.MarkupLine($"[grey]▶[/] {Markup.Escape(Truncate(result.Title, 60))}");
+                    await DownloadWithProgressAsync(result.Url, preset).ConfigureAwait(true);
+                }
+
+                break;
+            }
+            case "Enviar a la cola":
+            {
+                var preset = SelectPreset("Preset para estos ítems");
+                if (preset is null)
+                {
+                    return;
+                }
+
+                foreach (var result in selected)
+                {
+                    // Se encola la URL resuelta (no el término de búsqueda) para que la
+                    // cola sea estable aunque el top de la búsqueda cambie después.
+                    _queue.Add(result.Url, preset.Name);
+                }
+
+                QueueStore.Save(_queue);
+                AnsiConsole.MarkupLineInterpolated($"[green]{selected.Count} ítem(s) añadidos a la cola.[/]");
+                break;
+            }
+        }
+    }
+
+    private static string FormatSearchChoice(SearchResult result)
+    {
+        var duration = result.Duration is { } d
+            ? d.TotalHours >= 1 ? d.ToString(@"h\:mm\:ss") : d.ToString(@"m\:ss")
+            : "--:--";
+        var channel = result.Channel.Length > 0 ? result.Channel : "(canal desconocido)";
+        return $"{Markup.Escape(Truncate(result.Title, 60))} [grey]· {Markup.Escape(Truncate(channel, 30))} · {duration}[/]";
+    }
+
+    private static string Truncate(string text, int maxLength) =>
+        text.Length <= maxLength ? text : text[..(maxLength - 3)] + "...";
 
     // ---- Queue flow ----------------------------------------------------------
 
@@ -349,15 +495,26 @@ internal sealed class ConsoleApp
             QueueStore.Save(_queue);
 
             var outputDir = ResolveOutputDirectory();
+            var errors = new List<string>();
             var exitCode = await _client
-                .DownloadAsync(preset, item.Url, outputDir, line => ShowQueueProgress(item, line))
+                .DownloadAsync(preset, item.Url, outputDir, line =>
+                {
+                    if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        errors.Add(line);
+                    }
+
+                    ShowQueueProgress(item, line);
+                })
                 .ConfigureAwait(true);
 
             item.Attempts++;
             item.State = exitCode == 0 ? QueueState.Done : QueueState.Failed;
             if (exitCode != 0)
             {
-                item.Error = $"yt-dlp salió con código {exitCode}";
+                item.Error = errors.Count > 0
+                    ? string.Join(" | ", errors.Take(3))
+                    : $"yt-dlp salió con código {exitCode}";
             }
 
             QueueStore.Save(_queue);
@@ -418,7 +575,7 @@ internal sealed class ConsoleApp
 
     private async Task InfoFlowAsync()
     {
-        var url = AnsiConsole.Ask<string>("URL:").Trim();
+        var url = PromptLine("URL:");
         if (url.Length > 0)
         {
             await TryShowInfoAsync(url).ConfigureAwait(true);
@@ -462,6 +619,7 @@ internal sealed class ConsoleApp
                     .Title("[yellow]Configuración[/]")
                     .AddChoices(
                         "Cambiar carpeta de destino",
+                        "Cambiar resultados de búsqueda",
                         "Cambiar ruta de yt-dlp",
                         "Cambiar ruta de ffmpeg",
                         "Ver presets",
@@ -480,6 +638,13 @@ internal sealed class ConsoleApp
                         SettingsStore.Save(_settings);
                     }
 
+                    break;
+                case "Cambiar resultados de búsqueda":
+                    _settings.SearchResultCount = AnsiConsole.Ask(
+                        "Resultados por búsqueda [grey](1-20)[/]:",
+                        _settings.SearchResultCount);
+                    _settings.SearchResultCount = Math.Clamp(_settings.SearchResultCount, 1, 20);
+                    SettingsStore.Save(_settings);
                     break;
                 case "Cambiar ruta de yt-dlp":
                     _settings.YtDlpPath = AskOptionalPath("Ruta de yt-dlp.exe (vacío = auto):", _settings.YtDlpPath);
@@ -520,6 +685,7 @@ internal sealed class ConsoleApp
         table.AddRow("yt-dlp", Markup.Escape(_settings.YtDlpPath ?? "(auto)"));
         table.AddRow("ffmpeg", Markup.Escape(_settings.FfmpegPath ?? "(auto)"));
         table.AddRow("Carpeta de destino", Markup.Escape(_settings.OutputDirectory ?? "(no definida)"));
+        table.AddRow("Resultados por búsqueda", _settings.SearchResultCount.ToString());
         table.AddRow("Presets", $"{_settings.Presets.Count} definidos");
         AnsiConsole.Write(table);
     }
@@ -634,6 +800,23 @@ internal sealed class ConsoleApp
                       : Path.Combine(AppContext.BaseDirectory, "downloads"));
         Directory.CreateDirectory(dir);
         return dir;
+    }
+
+    private void OpenDownloadsFolder()
+    {
+        var dir = ResolveOutputDirectory();
+        try
+        {
+            using var _ = Process.Start(new ProcessStartInfo
+            {
+                FileName = dir,
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            AnsiConsole.MarkupLine($"[red]No se pudo abrir la carpeta:[/] {Markup.Escape(dir)}");
+        }
     }
 
     private static string PrettyUrl(string url)

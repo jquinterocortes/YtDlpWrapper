@@ -13,5 +13,8 @@ public sealed class AppSettings
     /// <summary>Where downloads are written; null means "&lt;repo&gt;\downloads".</summary>
     public string? OutputDirectory { get; set; }
 
+    /// <summary>How many results a name-based search (ytsearchN:) returns. Default 10.</summary>
+    public int SearchResultCount { get; set; } = 10;
+
     public List<Preset> Presets { get; set; } = PresetDefaults.Create();
 }

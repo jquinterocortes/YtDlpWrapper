@@ -48,4 +48,15 @@ public class YtDlpArgsTests
         Assert.Contains("--dump-single-json", args);
         Assert.Equal("https://example.com/v", args[^1]);
     }
+
+    [Fact]
+    public void Flat_search_args_dump_playlist_json_with_search_term_last()
+    {
+        var args = YtDlpArgs.BuildFlatSearchArgs("ytsearch10:queen bohemian");
+
+        Assert.Contains("--flat-playlist", args);
+        Assert.Contains("--dump-single-json", args);
+        Assert.Equal("--", args[^2]);
+        Assert.Equal("ytsearch10:queen bohemian", args[^1]);
+    }
 }

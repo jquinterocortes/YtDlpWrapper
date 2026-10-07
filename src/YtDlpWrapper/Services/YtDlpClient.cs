@@ -4,6 +4,19 @@ using YtDlpWrapper.Models;
 
 namespace YtDlpWrapper.Services;
 
+/// <summary>One row of a yt-dlp flat search ("ytsearchN:…" with --flat-playlist).</summary>
+public sealed record SearchResult
+{
+    public string Title { get; init; } = string.Empty;
+
+    public string Channel { get; init; } = string.Empty;
+
+    public TimeSpan? Duration { get; init; }
+
+    /// <summary>The watch URL yt-dlp resolved for this entry.</summary>
+    public string Url { get; init; } = string.Empty;
+}
+
 /// <summary>Thin async wrapper around the yt-dlp.exe process. Output is pumped line by
 /// line so the UI can render progress while yt-dlp works.</summary>
 public sealed class YtDlpClient
@@ -21,6 +34,14 @@ public sealed class YtDlpClient
     /// <summary>Runs --dump-single-json and returns the raw JSON text.</summary>
     public async Task<string> DumpJsonAsync(string url, CancellationToken ct = default) =>
         await CaptureAsync(YtDlpArgs.BuildJsonArgs(url), ct).ConfigureAwait(false);
+
+    /// <summary>Runs a flat yt-dlp search (<c>ytsearchN:…</c>) and parses the entries
+    /// into <see cref="SearchResult"/> rows.</summary>
+    public async Task<IReadOnlyList<SearchResult>> SearchAsync(string searchTerm, CancellationToken ct = default)
+    {
+        var json = await CaptureAsync(YtDlpArgs.BuildFlatSearchArgs(searchTerm), ct).ConfigureAwait(false);
+        return SearchParser.Parse(json);
+    }
 
     /// <summary>Runs a download, forwarding yt-dlp's stdout lines to <paramref name="onOutputLine"/>.
     /// Returns the process exit code (0 on success).</summary>

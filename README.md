@@ -8,10 +8,14 @@ queue URLs, inspect a video before downloading, and update yt-dlp itself.
 
 - **Download URL(s)** — paste one or more URLs, pick a preset, optionally inspect each
   URL first, then download immediately or push to the queue. Live progress bar.
+- **Search by name** — type a song or video name and pick from the top results
+  (yt-dlp `ytsearchN:` with `--flat-playlist`, YouTube). The chosen result can be
+  inspected, downloaded immediately, or pushed to the queue as its resolved watch URL.
 - **Download queue** — persistent (survives restarts), processed one by one, with
   retry for failed items.
 - **URL info** — title, channel, duration and available formats via `--dump-single-json`.
-- **Settings** — output folder, tool paths, and user-defined presets, stored as JSON
+- **Settings** — output folder, tool paths, results per search (1–20, default 10), and
+  user-defined presets, stored as JSON
   at `%AppData%\YtDlpWrapper\settings.json`.
 - **Update yt-dlp** — runs `yt-dlp -U` in place.
 
@@ -69,6 +73,7 @@ src/YtDlpWrapper/
   Settings/     AppSettings + JSON store
   Services/     ToolLocator, FirstRun, YtDlpArgs, YtDlpProgressParser,
                 CommandLineTokenizer, YtDlpClient (process wrapper),
+                MediaQuery + SearchParser (name-based search),
                 DownloadQueue + QueueStore
   Ui/           ConsoleApp (Spectre.Console menu), InfoView
 tests/          xUnit tests for the pure logic (args, parsing, stores, queue)
