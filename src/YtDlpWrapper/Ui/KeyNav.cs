@@ -207,7 +207,7 @@ public static class KeyNav
         for (var i = window.Offset; i < Math.Min(window.Offset + pageSize, choices.Count); i++)
         {
             rows.Add(i == window.Index
-                ? new Markup($"› {choices[i]}", SelectedRow)
+                ? new Markup($"[cyan]›[/] {choices[i]}", SelectedRow)
                 : new Markup($"  {choices[i]}"));
         }
 
@@ -225,16 +225,16 @@ public static class KeyNav
         {
             var marker = checkedItems.Contains(i) ? "[green]✔[/] " : "[grey]○[/] ";
             rows.Add(i == window.Index
-                ? new Markup($"{marker}{choices[i]}", SelectedRow)
-                : new Markup($"{marker}{choices[i]}"));
+                ? new Markup($"[cyan]›[/] {marker}{choices[i]}", SelectedRow)
+                : new Markup($"  {marker}{choices[i]}"));
         }
 
         return new Rows(rows);
     }
 
-    /// <summary>Highlight for the focused row: blue background only, so the markup
-    /// colors inside each item (greys, channel names, durations) stay readable.</summary>
-    private static readonly Style SelectedRow = new(background: Color.Blue);
+    /// <summary>Highlight for the focused row: bold + underline, no background fill,
+    /// so markup colors inside items (greys, channels, durations) stay readable.</summary>
+    private static readonly Style SelectedRow = new(decoration: Decoration.Bold | Decoration.Underline);
 
     private static bool IsInteractive() =>
         AnsiConsole.Profile.Capabilities.Interactive && !Console.IsInputRedirected;
