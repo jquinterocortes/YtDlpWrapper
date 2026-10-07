@@ -44,7 +44,7 @@ public static class S
         ["header.notResponding"] = "(no responde)",
         ["header.notFound"] = "[grey]yt-dlp:[/] [red]no encontrado[/]",
         ["header.ffmpegMissing"] = "[grey]ffmpeg:[/] [red]no encontrado[/] [grey](necesario para extraer audio y portadas)[/]",
-        ["header.destination"] = "[grey]Destino:[/]",
+        ["header.destination"] = "[grey]Destino:[/] {0}",
         ["header.config"] = "[grey]Config:  {0}[/]",
 
         // Actions (reused by several flows)
@@ -202,7 +202,7 @@ public static class S
         ["header.notResponding"] = "(not responding)",
         ["header.notFound"] = "[grey]yt-dlp:[/] [red]not found[/]",
         ["header.ffmpegMissing"] = "[grey]ffmpeg:[/] [red]not found[/] [grey](needed for audio extraction and thumbnails)[/]",
-        ["header.destination"] = "[grey]Destination:[/]",
+        ["header.destination"] = "[grey]Destination:[/] {0}",
         ["header.config"] = "[grey]Config:  {0}[/]",
 
         // Actions (reused by several flows)

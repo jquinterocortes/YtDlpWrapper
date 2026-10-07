@@ -110,7 +110,7 @@ internal sealed class ConsoleApp
             _tools.HasFfmpeg
                 ? $"[grey]ffmpeg:[/] {Markup.Escape(_tools.FfmpegPath!)}"
                 : S.T("header.ffmpegMissing"));
-        AnsiConsole.MarkupLineInterpolated($"{S.T("header.destination")} {Markup.Escape(ResolveOutputDirectory())}");
+        AnsiConsole.MarkupLine(string.Format(S.T("header.destination"), Markup.Escape(ResolveOutputDirectory())));
         AnsiConsole.MarkupLine(string.Format(S.T("header.config"), Markup.Escape(SettingsStore.DefaultFilePath)));
         AnsiConsole.WriteLine();
     }

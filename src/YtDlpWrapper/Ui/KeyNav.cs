@@ -32,6 +32,7 @@ public static class KeyNav
             AnsiConsole.MarkupLine(HintSingle());
             AnsiConsole.Live(RenderSingle(window, choices, pageSize)).Start(ctx =>
             {
+                ctx.Refresh();
                 while (true)
                 {
                     var key = Console.ReadKey(intercept: true).Key;
@@ -104,6 +105,7 @@ public static class KeyNav
             AnsiConsole.MarkupLine(HintMulti());
             AnsiConsole.Live(RenderMulti(window, choices, checkedItems, pageSize)).Start(ctx =>
             {
+                ctx.Refresh();
                 while (true)
                 {
                     var info = Console.ReadKey(intercept: true);
