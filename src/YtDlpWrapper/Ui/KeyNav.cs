@@ -71,7 +71,7 @@ public static class KeyNav
                 }
             });
 
-            PrintOutcome(choices, window.Result);
+            AnsiConsole.WriteLine();
             return window.Result;
         }
         finally
@@ -166,7 +166,7 @@ public static class KeyNav
                 return null;
             }
 
-            PrintOutcome(choices, window.Index);
+            AnsiConsole.WriteLine();
             return window.MultiResult;
         }
         finally
@@ -201,8 +201,9 @@ public static class KeyNav
         List<IRenderable> rows = [];
         for (var i = window.Offset; i < Math.Min(window.Offset + pageSize, choices.Count); i++)
         {
-            var prefix = i == window.Index ? "[cyan]›[/] " : "  ";
-            rows.Add(new Markup(i == window.Index ? $"[invert]{prefix}{choices[i]}[/]" : prefix + choices[i]));
+            rows.Add(i == window.Index
+                ? new Markup($"› {choices[i]}", SelectedRow)
+                : new Markup($"  {choices[i]}"));
         }
 
         return new Rows(rows);
@@ -218,20 +219,17 @@ public static class KeyNav
         for (var i = window.Offset; i < Math.Min(window.Offset + pageSize, choices.Count); i++)
         {
             var marker = checkedItems.Contains(i) ? "[green]✔[/] " : "[grey]○[/] ";
-            rows.Add(new Markup(i == window.Index ? $"[invert]{marker}{choices[i]}[/]" : marker + choices[i]));
+            rows.Add(i == window.Index
+                ? new Markup($"{marker}{choices[i]}", SelectedRow)
+                : new Markup($"{marker}{choices[i]}"));
         }
 
         return new Rows(rows);
     }
 
-    private static void PrintOutcome(IReadOnlyList<string> choices, int index)
-    {
-        AnsiConsole.WriteLine();
-        if (index >= 0 && index < choices.Count)
-        {
-            AnsiConsole.MarkupLine($"[grey]→[/] {choices[index]}");
-        }
-    }
+    /// <summary>Highlight for the focused row: blue background, white text — the same
+    /// look as Spectre's built-in prompts.</summary>
+    private static readonly Style SelectedRow = new(foreground: Color.White, background: Color.Blue);
 
     private static bool IsInteractive() =>
         AnsiConsole.Profile.Capabilities.Interactive && !Console.IsInputRedirected;
