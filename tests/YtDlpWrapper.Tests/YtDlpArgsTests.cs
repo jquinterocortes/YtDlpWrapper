@@ -59,4 +59,34 @@ public class YtDlpArgsTests
         Assert.Equal("--", args[^2]);
         Assert.Equal("ytsearch10:queen bohemian", args[^1]);
     }
+
+    [Fact]
+    public void Download_args_with_subfolder_use_it_as_final_destination()
+    {
+        var args = YtDlpArgs.BuildDownloadArgs(VideoPreset, "https://example.com/v", @"C:\Salida", "Get Lucky");
+
+        // Home path (final destination) must be the subfolder...
+        var homeIdx = args.ToList().IndexOf("-P");
+        Assert.Equal(@"C:\Salida\Get Lucky", args[homeIdx + 1]);
+
+        // ...and the temp path (where partials land before the move) too.
+        var tempPath = "temp:" + Path.Combine(@"C:\Salida", "Get Lucky");
+        var tempIdx = args.ToList().IndexOf(tempPath);
+        Assert.True(tempIdx >= 0);
+        Assert.Equal("-P", args[tempIdx - 1]);
+
+        Assert.Equal("https://example.com/v", args[^1]);
+    }
+
+    [Fact]
+    public void Download_args_without_subfolder_have_no_temp_path()
+    {
+        var args = YtDlpArgs.BuildDownloadArgs(VideoPreset, "https://example.com/v", @"C:\Salida");
+
+        Assert.Equal(1, args.Count(a => a == "-P"));
+        Assert.Equal(0, args.Count(a => a.StartsWith("temp:", StringComparison.Ordinal)));
+        Assert.Equal(@"C:\Salida", args[^3]);
+        Assert.Equal("--", args[^2]);
+        Assert.Equal("https://example.com/v", args[^1]);
+    }
 }

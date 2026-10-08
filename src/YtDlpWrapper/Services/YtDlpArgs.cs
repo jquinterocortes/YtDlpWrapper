@@ -47,11 +47,14 @@ public static class YtDlpArgs
         return args;
     }
 
-    /// <summary>Same as <see cref="BuildDownloadArgs"/> but placing the file in
-    /// <paramref name="outputDir"/>/<subDir> so bulk runs can group each
-    /// search's sources into their own folder.</summary>
+    /// <summary>Same as <see cref="BuildDownloadArgs"/> but downloading the file into
+    /// <c>outputDir/subDir</c> so bulk runs can group each search's sources into
+    /// their own folder. Note: the subDir must be the "home" path (-P) because
+    /// yt-dlp moves the finished file there; temp: is where partial files land
+    /// before the move, so it points to the same subfolder.</summary>
     public static IReadOnlyList<string> BuildDownloadArgs(Preset preset, string url, string outputDir, string subDir)
     {
+        var subFolderPath = Path.Combine(outputDir, subDir);
         List<string> args =
         [
             "--color", "never",
@@ -61,9 +64,9 @@ public static class YtDlpArgs
         ];
         args.AddRange(preset.Args);
         args.Add("-P");
-        args.Add(outputDir);
+        args.Add(subFolderPath);
         args.Add("-P");
-        args.Add($"temp:{Path.Combine(outputDir, subDir)}");
+        args.Add($"temp:{subFolderPath}");
         args.Add("--");
         args.Add(url);
         return args;
