@@ -32,6 +32,9 @@ public static class S
         // Menu
         ["menu.title"] = "[yellow]Menú principal[/]",
         ["menu.search"] = "Buscar por nombre",
+        ["menu.searchItunes"] = "Buscar desde iTunes",
+        ["menu.searchFiles"] = "Buscar desde archivos",
+        ["menu.searchText"] = "Buscar desde archivo de texto",
         ["menu.download"] = "Descargar URL(s)",
         ["menu.queue"] = "Cola de descargas",
         ["menu.info"] = "Ver info de una URL",
@@ -97,6 +100,34 @@ public static class S
         ["search.presetForItems"] = "Preset para estos ítems",
         ["search.enqueued"] = "[green]{0} ítem(s) añadidos a la cola.[/]",
         ["search.unknownChannel"] = "(canal desconocido)",
+
+        // iTunes search flow
+        ["itunes.hint"] = "[grey]Selecciona una o varias canciones en iTunes antes de continuar.[/]",
+        ["itunes.connecting"] = "Conectando con iTunes…",
+        ["itunes.failed"] = "[red]No se pudo hablar con iTunes. Asegúrate de que iTunes para Windows esté instalado y abierto.[/] [grey]({0})[/]",
+        ["itunes.noSelection"] = "[yellow]No hay canciones seleccionadas en iTunes.[/]",
+        ["itunes.selected"] = "[grey]{0} canción(es) seleccionadas en iTunes:[/]",
+
+        // Files search flow
+        ["files.hint"] = "[grey]Pega las rutas de tus archivos de música (arrastrar varios archivos pega todas entre comillas). Acepta comodines (*, ?) y carpetas. Deja una línea vacía para terminar.[/]",
+        ["files.prompt"] = "Ruta [grey](vacío para terminar)[/]:",
+        ["files.noFiles"] = "[yellow]No se encontró ningún archivo de música en las rutas indicadas.[/]",
+        ["files.read"] = "[grey]{0} archivo(s) leídos:[/]",
+        ["files.readFailed"] = "[grey]{0} archivo(s) no se pudieron leer y se ignoraron.[/]",
+
+        // Text file search flow
+        ["text.prompt"] = "Archivo de texto [grey](.txt, una canción por línea)[/]:",
+        ["text.readFailed"] = "[red]No se pudo leer el archivo:[/] {0}",
+        ["text.noLines"] = "[yellow]El archivo no tiene líneas de búsqueda.[/]",
+
+        // Bulk download flow (shared by the three extended search sources)
+        ["bulk.items"] = "[grey]{0} canción(es) por buscar.[/]",
+        ["bulk.presetPrompt"] = "Formato para toda la descarga masiva",
+        ["bulk.whatTodo"] = "¿Qué hacemos con las fuentes de cada búsqueda?",
+        ["bulk.noResults"] = "[yellow]Sin resultados para:[/] {0}",
+        ["bulk.found"] = "[grey]{0} fuente(s) encontradas.[/]",
+        ["bulk.folder"] = "[grey]Carpeta:[/] {0}",
+        ["bulk.summary"] = "[yellow]Resumen:[/] {0} canción(es), {1} fuente(s) descargadas, {2} fallidas.",
 
         // Queue flow
         ["queue.title"] = "[yellow]Cola[/]",
@@ -190,6 +221,9 @@ public static class S
         // Menu
         ["menu.title"] = "[yellow]Main menu[/]",
         ["menu.search"] = "Search by name",
+        ["menu.searchItunes"] = "Search from iTunes",
+        ["menu.searchFiles"] = "Search from files",
+        ["menu.searchText"] = "Search from text file",
         ["menu.download"] = "Download URL(s)",
         ["menu.queue"] = "Download queue",
         ["menu.info"] = "View URL info",
@@ -255,6 +289,34 @@ public static class S
         ["search.presetForItems"] = "Preset for these items",
         ["search.enqueued"] = "[green]{0} item(s) added to the queue.[/]",
         ["search.unknownChannel"] = "(unknown channel)",
+
+        // iTunes search flow
+        ["itunes.hint"] = "[grey]Select one or more songs in iTunes before continuing.[/]",
+        ["itunes.connecting"] = "Connecting to iTunes…",
+        ["itunes.failed"] = "[red]Could not talk to iTunes. Make sure iTunes for Windows is installed and running.[/] [grey]({0})[/]",
+        ["itunes.noSelection"] = "[yellow]No songs are selected in iTunes.[/]",
+        ["itunes.selected"] = "[grey]{0} song(s) selected in iTunes:[/]",
+
+        // Files search flow
+        ["files.hint"] = "[grey]Paste your music file paths (dragging several files pastes them all quoted). Wildcards (*, ?) and folders are accepted. Leave an empty line to finish.[/]",
+        ["files.prompt"] = "Path [grey](empty to finish)[/]:",
+        ["files.noFiles"] = "[yellow]No music files were found in the given paths.[/]",
+        ["files.read"] = "[grey]{0} file(s) read:[/]",
+        ["files.readFailed"] = "[grey]{0} file(s) could not be read and were skipped.[/]",
+
+        // Text file search flow
+        ["text.prompt"] = "Text file [grey](.txt, one song per line)[/]:",
+        ["text.readFailed"] = "[red]Could not read the file:[/] {0}",
+        ["text.noLines"] = "[yellow]The file has no search lines.[/]",
+
+        // Bulk download flow (shared by the three extended search sources)
+        ["bulk.items"] = "[grey]{0} song(s) to search.[/]",
+        ["bulk.presetPrompt"] = "Format for the whole bulk download",
+        ["bulk.whatTodo"] = "What do we do with the sources of each search?",
+        ["bulk.noResults"] = "[yellow]No results for:[/] {0}",
+        ["bulk.found"] = "[grey]{0} source(s) found.[/]",
+        ["bulk.folder"] = "[grey]Folder:[/] {0}",
+        ["bulk.summary"] = "[yellow]Summary:[/] {0} song(s), {1} source(s) downloaded, {2} failed.",
 
         // Queue flow
         ["queue.title"] = "[yellow]Queue[/]",

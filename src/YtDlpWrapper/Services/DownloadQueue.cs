@@ -11,9 +11,9 @@ public sealed class DownloadQueue
 
     public IReadOnlyList<QueueItem> Failed => Items.Where(i => i.State == QueueState.Failed).ToList();
 
-    public QueueItem Add(string url, string presetName)
+    public QueueItem Add(string url, string presetName, string? outputSubDir = null)
     {
-        var item = new QueueItem { Url = url, PresetName = presetName };
+        var item = new QueueItem { Url = url, PresetName = presetName, OutputSubDir = outputSubDir };
         Items.Add(item);
         return item;
     }

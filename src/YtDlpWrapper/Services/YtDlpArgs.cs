@@ -46,4 +46,26 @@ public static class YtDlpArgs
         args.Add(url);
         return args;
     }
+
+    /// <summary>Same as <see cref="BuildDownloadArgs"/> but placing the file in
+    /// <paramref name="outputDir"/>/<subDir> so bulk runs can group each
+    /// search's sources into their own folder.</summary>
+    public static IReadOnlyList<string> BuildDownloadArgs(Preset preset, string url, string outputDir, string subDir)
+    {
+        List<string> args =
+        [
+            "--color", "never",
+            "--newline",
+            "--progress",
+            "--no-warnings",
+        ];
+        args.AddRange(preset.Args);
+        args.Add("-P");
+        args.Add(outputDir);
+        args.Add("-P");
+        args.Add($"temp:{Path.Combine(outputDir, subDir)}");
+        args.Add("--");
+        args.Add(url);
+        return args;
+    }
 }

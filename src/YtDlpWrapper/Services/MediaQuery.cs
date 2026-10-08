@@ -44,4 +44,50 @@ public static class MediaQuery
         var parts = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         return string.Join(' ', parts);
     }
+
+    /// <summary>Max length for a bulk-run folder name; it also leaves room for any
+    /// " (2)" Windows dedup suffix inside a 255-char path segment budget.</summary>
+    public const int MaxFolderNameLength = 100;
+
+    /// <summary>Turns a search text into a safe Windows folder name: replaces
+    /// illegal characters (<>:"/\\|?*) and other control chars with spaces,
+    /// folds whitespace, caps the length, and avoids reserved device names
+    /// (CON, PRN, NUL...) and names that would end in a dot. Returns a non-empty
+    /// name for any input it can salvage, empty only for null/whitespace input.</summary>
+    public static string ToFolderName(string? text)
+    {
+        var query = Normalize(text ?? string.Empty);
+        if (query.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(query.Select(ch => invalid.Contains(ch) || char.IsControl(ch) ? ' ' : ch).ToArray());
+        var parts = cleaned.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var name = string.Join(' ', parts);
+
+        if (name.Length > MaxFolderNameLength)
+        {
+            name = name[..MaxFolderNameLength].TrimEnd();
+        }
+
+        // Windows strips trailing dots/spaces from directory names, which could
+        // mangle the intended name; also refuse reserved device names.
+        name = name.TrimEnd('.', ' ');
+        var stem = name.Contains('.') ? name[..name.IndexOf('.')] : name;
+        if (ReservedNames.Contains(stem.ToUpperInvariant()))
+        {
+            name = "_" + name;
+        }
+
+        return name;
+    }
+
+    private static readonly HashSet<string> ReservedNames = new(StringComparer.Ordinal)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
 }

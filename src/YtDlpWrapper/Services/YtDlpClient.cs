@@ -53,6 +53,18 @@ public sealed class YtDlpClient
         CancellationToken ct = default) =>
         RunCoreAsync(YtDlpArgs.BuildDownloadArgs(preset, url, outputDir), onOutputLine, onOutputLine, ct);
 
+    /// <summary>Same as <see cref="DownloadAsync(Preset,string,string,Action{string},CancellationToken)"/>
+    /// but the output lands inside <paramref name="outputDir"/>/<subDir> so bulk runs
+    /// can group each search's sources into their own folder.</summary>
+    public Task<int> DownloadAsync(
+        Preset preset,
+        string url,
+        string outputDir,
+        string subDir,
+        Action<string>? onOutputLine = null,
+        CancellationToken ct = default) =>
+        RunCoreAsync(YtDlpArgs.BuildDownloadArgs(preset, url, outputDir, subDir), onOutputLine, onOutputLine, ct);
+
     /// <summary>Runs the self-update (-U), forwarding output lines.</summary>
     public Task<int> UpdateAsync(Action<string>? onOutputLine = null, CancellationToken ct = default) =>
         RunCoreAsync(YtDlpArgs.BuildUpdateArgs(), onOutputLine, onOutputLine, ct);

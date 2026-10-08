@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Spectre.Console;
 using YtDlpWrapper.Localization;
@@ -14,6 +15,9 @@ namespace YtDlpWrapper.Ui;
 internal sealed class ConsoleApp
 {
     private static string OptSearch => S.T("menu.search");
+    private static string OptSearchItunes => S.T("menu.searchItunes");
+    private static string OptSearchFiles => S.T("menu.searchFiles");
+    private static string OptSearchText => S.T("menu.searchText");
     private static string OptDownload => S.T("menu.download");
     private static string OptQueue => S.T("menu.queue");
     private static string OptInfo => S.T("menu.info");
@@ -47,7 +51,19 @@ internal sealed class ConsoleApp
         {
             var idx = KeyNav.Select(
                 S.T("menu.title"),
-                [OptSearch, OptDownload, OptQueue, OptInfo, OptSettings, OptOpenDownloads, OptUpdate, OptExit]);
+                [
+                    OptSearch,
+                    OptSearchItunes,
+                    OptSearchFiles,
+                    OptSearchText,
+                    OptDownload,
+                    OptQueue,
+                    OptInfo,
+                    OptSettings,
+                    OptOpenDownloads,
+                    OptUpdate,
+                    OptExit,
+                ]);
 
             // Esc/Left on the main menu exits the app; the queue stays persisted.
             if (idx < 0)
@@ -57,25 +73,34 @@ internal sealed class ConsoleApp
 
             switch (idx)
             {
-                case 1:
-                    await DownloadFlowAsync().ConfigureAwait(true);
-                    break;
                 case 0:
                     await SearchFlowAsync().ConfigureAwait(true);
                     break;
+                case 1:
+                    await SearchFromItunesFlowAsync().ConfigureAwait(true);
+                    break;
                 case 2:
-                    await QueueFlowAsync().ConfigureAwait(true);
+                    await SearchFromFilesFlowAsync().ConfigureAwait(true);
                     break;
                 case 3:
-                    await InfoFlowAsync().ConfigureAwait(true);
+                    await SearchFromTextFileFlowAsync().ConfigureAwait(true);
                     break;
                 case 4:
-                    SettingsFlow();
+                    await DownloadFlowAsync().ConfigureAwait(true);
                     break;
                 case 5:
-                    OpenDownloadsFolder();
+                    await QueueFlowAsync().ConfigureAwait(true);
                     break;
                 case 6:
+                    await InfoFlowAsync().ConfigureAwait(true);
+                    break;
+                case 7:
+                    SettingsFlow();
+                    break;
+                case 8:
+                    OpenDownloadsFolder();
+                    break;
+                case 9:
                     await UpdateFlowAsync().ConfigureAwait(true);
                     break;
                 default:
@@ -170,19 +195,23 @@ internal sealed class ConsoleApp
         }
     }
 
-    private async Task DownloadWithProgressAsync(string url, Preset preset)
+    /// <summary>Downloads one URL with a live progress bar. Returns true on success
+    /// (exit code 0) so bulk flows can build a summary. When <paramref name="subDir"/>
+    /// is set, yt-dlp (-P temp:) puts the final file in outputDir/subDir, grouped
+    /// per search.</summary>
+    private async Task<bool> DownloadWithProgressAsync(string url, Preset preset, string? subDir = null)
     {
         var outputDir = ResolveOutputDirectory();
         var label = PrettyUrl(url);
+        var errors = new List<string>();
 
-        await AnsiConsole.Progress()
+        var exitCode = await AnsiConsole.Progress()
             .Columns(new TaskDescriptionColumn(), new ProgressBarColumn(), new PercentageColumn(), new SpinnerColumn())
             .StartAsync(async ctx =>
             {
                 var task = ctx.AddTask($"[cyan]{Markup.Escape(label)}[/]", maxValue: 100);
-                var errors = new List<string>();
-                var exitCode = await _client
-                    .DownloadAsync(preset, url, outputDir, line =>
+                var code = subDir is { Length: > 0 }
+                    ? await _client.DownloadAsync(preset, url, outputDir, subDir, line =>
                     {
                         if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
                         {
@@ -195,30 +224,48 @@ internal sealed class ConsoleApp
                             task.Value(Math.Min(percent.Value, 100));
                         }
                     })
-                    .ConfigureAwait(true);
+                        .ConfigureAwait(true)
+                    : await _client.DownloadAsync(preset, url, outputDir, line =>
+                    {
+                        if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
+                        {
+                            errors.Add(line);
+                        }
+
+                        var percent = YtDlpProgressParser.TryParsePercent(line);
+                        if (percent is not null)
+                        {
+                            task.Value(Math.Min(percent.Value, 100));
+                        }
+                    })
+                        .ConfigureAwait(true);
 
                 task.Value(100);
                 task.StopTask();
-
-                if (exitCode == 0)
-                {
-                    AnsiConsole.MarkupLine(string.Format(S.T("download.ok"), Markup.Escape(label)));
-                }
-                else
-                {
-                    AnsiConsole.MarkupLine(string.Format(S.T("download.failed"), exitCode, Markup.Escape(label)));
-                    foreach (var error in errors.Take(3))
-                    {
-                        AnsiConsole.MarkupLine($"  [red]{Markup.Escape(error)}[/]");
-                    }
-
-                    if (errors.Count == 0)
-                    {
-                        AnsiConsole.MarkupLine(S.T("download.noDetails"));
-                    }
-                }
+                return code;
             })
             .ConfigureAwait(true);
+
+        if (exitCode == 0)
+        {
+            AnsiConsole.MarkupLine(string.Format(S.T("download.ok"), Markup.Escape(label)));
+            return true;
+        }
+        else
+        {
+            AnsiConsole.MarkupLine(string.Format(S.T("download.failed"), exitCode, Markup.Escape(label)));
+            foreach (var error in errors.Take(3))
+            {
+                AnsiConsole.MarkupLine($"  [red]{Markup.Escape(error)}[/]");
+            }
+
+            if (errors.Count == 0)
+            {
+                AnsiConsole.MarkupLine(S.T("download.noDetails"));
+            }
+
+            return false;
+        }
     }
 
     private static List<string> PromptUrls()
@@ -373,6 +420,238 @@ internal sealed class ConsoleApp
     private static string Truncate(string text, int maxLength) =>
         text.Length <= maxLength ? text : text[..(maxLength - 3)] + "...";
 
+    // ---- Extended search flows (iTunes / audio files / text file) ------------
+
+    /// <summary>Reads the tracks selected in iTunes (one or many) through the same
+    /// late-bound COM protocol as iTunesMatchTagger, then runs the bulk flow.</summary>
+    private async Task SearchFromItunesFlowAsync()
+    {
+        AnsiConsole.MarkupLine(S.T("itunes.hint"));
+
+        IReadOnlyList<SongRequest> songs;
+        try
+        {
+            using var itunes = new ITunesClient();
+            songs = AnsiConsole.Status().Start(S.T("itunes.connecting"), _ => itunes.GetSelectedSongs());
+        }
+        catch (COMException ex)
+        {
+            AnsiConsole.MarkupLine(string.Format(S.T("itunes.failed"), Markup.Escape(ex.Message)));
+            return;
+        }
+
+        if (songs.Count == 0)
+        {
+            AnsiConsole.MarkupLine(S.T("itunes.noSelection"));
+            return;
+        }
+
+        AnsiConsole.MarkupLine(string.Format(S.T("itunes.selected"), songs.Count));
+        foreach (var song in songs)
+        {
+            AnsiConsole.MarkupLine($"  [grey]·[/] {Markup.Escape(Truncate(song.DisplayLabel, 70))}");
+        }
+
+        await BulkDownloadFlowAsync(songs).ConfigureAwait(true);
+    }
+
+    /// <summary>Prompts for music file paths (quoted drag &amp; drop, wildcards or a
+    /// folder), reads each file's song name and artist tags, then runs the bulk flow.</summary>
+    private async Task SearchFromFilesFlowAsync()
+    {
+        AnsiConsole.MarkupLine(S.T("files.hint"));
+        List<string> tokens = [];
+        while (true)
+        {
+            var line = PromptLine(S.T("files.prompt"));
+            if (line.Length == 0)
+            {
+                break;
+            }
+
+            tokens.AddRange(FilePathsParser.SplitPaths(line));
+        }
+
+        var files = FilePathsParser.Expand(tokens);
+        if (files.Count == 0)
+        {
+            AnsiConsole.MarkupLine(S.T("files.noFiles"));
+            return;
+        }
+
+        List<SongRequest> songs = [];
+        var unreadable = 0;
+        foreach (var file in files)
+        {
+            var song = AudioFileReader.Read(file);
+            if (song is null)
+            {
+                unreadable++;
+            }
+            else
+            {
+                songs.Add(song);
+            }
+        }
+
+        if (songs.Count == 0)
+        {
+            AnsiConsole.MarkupLine(S.T("files.noFiles"));
+            return;
+        }
+
+        AnsiConsole.MarkupLine(string.Format(S.T("files.read"), songs.Count));
+        foreach (var song in songs)
+        {
+            AnsiConsole.MarkupLine($"  [grey]·[/] {Markup.Escape(Truncate(song.DisplayLabel, 70))}");
+        }
+
+        if (unreadable > 0)
+        {
+            AnsiConsole.MarkupLine(string.Format(S.T("files.readFailed"), unreadable));
+        }
+
+        await BulkDownloadFlowAsync(songs).ConfigureAwait(true);
+    }
+
+    /// <summary>Reads a .txt file (one song per line) and runs the bulk flow over
+    /// every non-empty, non-duplicated line.</summary>
+    private async Task SearchFromTextFileFlowAsync()
+    {
+        var path = PromptLine(S.T("text.prompt")).Trim('"');
+        if (path.Length == 0)
+        {
+            return;
+        }
+
+        string[] lines;
+        try
+        {
+            lines = await File.ReadAllLinesAsync(path).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            AnsiConsole.MarkupLine(string.Format(S.T("text.readFailed"), Markup.Escape(ex.Message)));
+            return;
+        }
+
+        var songs = SongLineParser.Parse(lines);
+        if (songs.Count == 0)
+        {
+            AnsiConsole.MarkupLine(S.T("text.noLines"));
+            return;
+        }
+
+        AnsiConsole.MarkupLine(string.Format(S.T("files.read"), songs.Count));
+        foreach (var song in songs)
+        {
+            AnsiConsole.MarkupLine($"  [grey]·[/] {Markup.Escape(Truncate(song.DisplayLabel, 70))}");
+        }
+
+        await BulkDownloadFlowAsync(songs).ConfigureAwait(true);
+    }
+
+    /// <summary>Shared massive-download flow for the extended search sources: always
+    /// asks for the format (preset) first, then for every song runs the name search
+    /// and downloads (or enqueues) all the returned sources (results per search,
+    /// 10 by default and configurable in Settings).</summary>
+    private async Task BulkDownloadFlowAsync(IReadOnlyList<SongRequest> items)
+    {
+        AnsiConsole.MarkupLine(string.Format(S.T("bulk.items"), items.Count));
+
+        var preset = SelectPreset(S.T("bulk.presetPrompt"));
+        if (preset is null || !EnsureFfmpegForAudio(preset))
+        {
+            return;
+        }
+
+        var actionIdx = KeyNav.Select(
+            S.T("bulk.whatTodo"),
+            [ActDownloadNow, ActEnqueue, ActCancel]);
+        if (actionIdx < 0)
+        {
+            return;
+        }
+
+        var enqueued = 0;
+        var downloaded = 0;
+        var failed = 0;
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            AnsiConsole.MarkupLineInterpolated($"[grey]▶ ({i + 1}/{items.Count})[/] [cyan]{Markup.Escape(Truncate(item.DisplayLabel, 60))}[/]");
+
+            var results = await SearchForSongAsync(item).ConfigureAwait(true);
+            if (results.Count == 0)
+            {
+                AnsiConsole.MarkupLine(string.Format(S.T("bulk.noResults"), Markup.Escape(Truncate(item.DisplayLabel, 60))));
+                continue;
+            }
+
+            AnsiConsole.MarkupLine(string.Format(S.T("bulk.found"), results.Count));
+
+            // Cada búsqueda agrupa sus fuentes en su propia carpeta, con el
+            // nombre de lo que se está buscando.
+            var subDir = MediaQuery.ToFolderName(item.ToSearchText());
+            AnsiConsole.MarkupLine(string.Format(S.T("bulk.folder"), subDir));
+
+            if (actionIdx == 0)
+            {
+                foreach (var result in results)
+                {
+                    if (await DownloadWithProgressAsync(result.Url, preset, subDir).ConfigureAwait(true))
+                    {
+                        downloaded++;
+                    }
+                    else
+                    {
+                        failed++;
+                    }
+                }
+            }
+            else
+            {
+                // Se encola la URL resuelta (no el término de búsqueda) para que la
+                // cola sea estable aunque el top de la búsqueda cambie después.
+                foreach (var result in results)
+                {
+                    _queue.Add(result.Url, preset.Name, subDir);
+                }
+
+                enqueued += results.Count;
+            }
+        }
+
+        if (enqueued > 0)
+        {
+            QueueStore.Save(_queue);
+            AnsiConsole.MarkupLine(string.Format(S.T("download.enqueued"), enqueued));
+        }
+
+        if (actionIdx == 0)
+        {
+            AnsiConsole.MarkupLine(string.Format(S.T("bulk.summary"), items.Count, downloaded, failed));
+        }
+    }
+
+    /// <summary>Runs the name search for one song; failures are reported per song
+    /// so a bulk run continues with the next one.</summary>
+    private async Task<IReadOnlyList<SearchResult>> SearchForSongAsync(SongRequest item)
+    {
+        var searchTerm = MediaQuery.ToYtSearchTerm(item.ToSearchText(), _settings.SearchResultCount);
+        try
+        {
+            return await AnsiConsole.Status()
+                .StartAsync(S.T("search.searching"), async _ => await _client.SearchAsync(searchTerm).ConfigureAwait(true))
+                .ConfigureAwait(true);
+        }
+        catch (InvalidOperationException ex)
+        {
+            AnsiConsole.MarkupLine(string.Format(S.T("search.failed"), Markup.Escape(ex.Message)));
+            return [];
+        }
+    }
+
     // ---- Queue flow ----------------------------------------------------------
 
     private async Task QueueFlowAsync()
@@ -497,17 +776,21 @@ internal sealed class ConsoleApp
 
             var outputDir = ResolveOutputDirectory();
             var errors = new List<string>();
-            var exitCode = await _client
-                .DownloadAsync(preset, item.Url, outputDir, line =>
+            Action<string> onLine = line =>
+            {
+                if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (line.StartsWith("ERROR:", StringComparison.OrdinalIgnoreCase))
-                    {
-                        errors.Add(line);
-                    }
+                    errors.Add(line);
+                }
 
-                    ShowQueueProgress(item, line);
-                })
-                .ConfigureAwait(true);
+                ShowQueueProgress(item, line);
+            };
+
+            // Los ítems encolados desde el flujo masivo llevan su subcarpeta.
+            var subDir = item.OutputSubDir;
+            var exitCode = string.IsNullOrEmpty(subDir)
+                ? await _client.DownloadAsync(preset, item.Url, outputDir, onLine).ConfigureAwait(true)
+                : await _client.DownloadAsync(preset, item.Url, outputDir, subDir!, onLine).ConfigureAwait(true);
 
             item.Attempts++;
             item.State = exitCode == 0 ? QueueState.Done : QueueState.Failed;

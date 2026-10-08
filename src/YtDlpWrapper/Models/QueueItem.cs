@@ -15,6 +15,10 @@ public sealed class QueueItem
 
     public string PresetName { get; set; } = string.Empty;
 
+    /// <summary>Optional sub-folder (relative to the output directory) where bulk
+    /// downloads group each search's sources. Null for normal queue items.</summary>
+    public string? OutputSubDir { get; set; }
+
     public QueueState State { get; set; } = QueueState.Pending;
 
     public int Attempts { get; set; }

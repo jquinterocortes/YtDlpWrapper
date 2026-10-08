@@ -23,6 +23,23 @@ yt-dlp itself. UI available in Spanish and English.
   (yt-dlp `ytsearchN:` with `--flat-playlist`, YouTube). Select one or several
   results, then inspect, download immediately, or push to the queue as resolved
   watch URLs.
+- **Search from iTunes** — reads the tracks you selected in iTunes (one or many)
+  through the same late-bound COM protocol as iTunesMatchTagger (no interop
+  assembly needed) and runs a name search for each one.
+- **Search from files** — paste music file paths (drag & drop pastes quoted
+  paths; wildcards and folders are accepted), and the song name and artist are
+  read from each file's tags (TagLib#), falling back to "Artist - Title"
+  filename parsing.
+- **Search from a text file** — reads a `.txt` with one song per line and runs a
+  name search per line.
+- **Bulk download flow** — the three sources above share one flow: it always
+  asks for the format (preset), then for every song searches and downloads all
+  the returned sources (top-N results, 10 by default and configurable in
+  Settings), with a downloaded/failed summary at the end. Each search groups
+  its sources into their own folder under the output directory, named after
+  the search text (queued bulk items keep their folder). Downloading all
+  sources can also be replaced by pushing them to the queue as resolved watch
+  URLs.
 - **Download URL(s)** — paste one or more URLs, pick a preset, optionally inspect each
   URL first, then download immediately or push to the queue. Live progress bar.
 - **Download queue** — persistent (survives restarts), processed one by one, with
@@ -92,6 +109,8 @@ src/YtDlpWrapper/
   Services/     ToolLocator, FirstRun, YtDlpArgs, YtDlpProgressParser,
                 CommandLineTokenizer, YtDlpClient (process wrapper),
                 MediaQuery + SearchParser (name-based search),
+                ITunesClient (late-bound iTunes COM, SongInput sources),
+                AudioFileReader (TagLib# tags) + FilePathsParser + SongLineParser,
                 DownloadQueue + QueueStore
   Localization/ S (user-facing strings, Spanish/English)
   Ui/           ConsoleApp (Spectre.Console menu), InfoView, KeyNav
