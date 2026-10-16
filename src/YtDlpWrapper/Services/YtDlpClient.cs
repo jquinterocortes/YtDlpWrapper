@@ -54,8 +54,8 @@ public sealed class YtDlpClient
         RunCoreAsync(YtDlpArgs.BuildDownloadArgs(preset, url, outputDir), onOutputLine, onOutputLine, ct);
 
     /// <summary>Same as <see cref="DownloadAsync(Preset,string,string,Action{string},CancellationToken)"/>
-    /// but the output lands inside <paramref name="outputDir"/>/<subDir> so bulk runs
-    /// can group each search's sources into their own folder.</summary>
+    /// but the output lands inside <paramref name="outputDir"/>/<subDir> so every
+    /// download is grouped in its own folder (a search text, or a video id for URLs).</summary>
     public Task<int> DownloadAsync(
         Preset preset,
         string url,

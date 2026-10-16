@@ -21,6 +21,26 @@ public class DownloadQueueTests : IDisposable
     }
 
     [Fact]
+    public void Add_with_subfolder_stores_it_on_the_item()
+    {
+        var queue = new DownloadQueue();
+
+        var item = queue.Add("https://example.com/a", "Video", "Get Lucky");
+
+        Assert.Equal("Get Lucky", item.OutputSubDir);
+    }
+
+    [Fact]
+    public void Add_without_subfolder_leaves_it_null()
+    {
+        var queue = new DownloadQueue();
+
+        var item = queue.Add("https://example.com/a", "Video");
+
+        Assert.Null(item.OutputSubDir);
+    }
+
+    [Fact]
     public void Retry_failed_resets_state()
     {
         var queue = new DownloadQueue();

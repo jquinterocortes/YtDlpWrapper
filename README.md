@@ -22,7 +22,8 @@ yt-dlp itself. UI available in Spanish and English.
 - **Search by name** — type a song or video name and pick from the top results
   (yt-dlp `ytsearchN:` with `--flat-playlist`, YouTube). Select one or several
   results, then inspect, download immediately, or push to the queue as resolved
-  watch URLs.
+  watch URLs. Every download lands in its own folder under the output directory,
+  named after the query you typed (queued results keep that folder).
 - **Search from iTunes** — reads the tracks you selected in iTunes (one or many)
   through the same late-bound COM protocol as iTunesMatchTagger (no interop
   assembly needed) and runs a name search for each one.
@@ -42,8 +43,12 @@ yt-dlp itself. UI available in Spanish and English.
   URLs.
 - **Download URL(s)** — paste one or more URLs, pick a preset, optionally inspect each
   URL first, then download immediately or push to the queue. Live progress bar.
+  Each URL is saved in its own folder under the output directory, named after the
+  video id (or host + path for non-YouTube links).
 - **Download queue** — persistent (survives restarts), processed one by one, with
-  retry for failed items.
+  retry for failed items. Queued items keep the folder chosen when they were
+  added; only items queued before folders were introduced still land directly in
+  the output directory.
 - **URL info** — title, channel, duration and available formats via `--dump-single-json`.
 - **Open downloads folder** — opens the destination folder in Windows Explorer.
 - **Keyboard navigation** — every menu works with ↑/↓ to move, → or Enter to

@@ -84,6 +84,104 @@ public static class MediaQuery
         return name;
     }
 
+    /// <summary>Turns a download URL into a safe folder name so every direct download
+    /// lands in its own folder: the video id for the known YouTube shapes
+    /// (<c>watch?v=</c>, <c>youtu.be/&lt;id&gt;</c>, <c>/shorts/</c>, <c>/embed/</c>,
+    /// <c>/live/</c>), the playlist id when the link only points at a playlist, and
+    /// host + path for any other http(s) URL. Text that is not an http(s) URL is
+    /// sanitized as plain text. Returns empty only for null/whitespace input.</summary>
+    public static string ToUrlFolderName(string? url)
+    {
+        var text = (url ?? string.Empty).Trim();
+        if (text.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        // Only http(s) URLs get the structured treatment: other schemes ("ytsearch1:…"
+        // or a bare id typed in the URL prompt) are sanitized as plain text.
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            return ToFolderName(text);
+        }
+
+        var videoId = TryGetVideoId(uri);
+        if (videoId.Length > 0)
+        {
+            return ToFolderName(videoId);
+        }
+
+        var playlistId = GetQueryValue(uri, "list");
+        if (playlistId.Length > 0)
+        {
+            return ToFolderName(playlistId);
+        }
+
+        // Any other site: host + path (no scheme, query or fragment); '/' folds to a space.
+        var host = uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host;
+        var path = uri.AbsolutePath.Trim('/');
+        var folder = ToFolderName(path.Length > 0 ? host + " " + path : host);
+        return folder.Length > 0 ? folder : ToFolderName(text);
+    }
+
+    /// <summary>Video id for the YouTube URL shapes yt-dlp accepts, empty for
+    /// any other host.</summary>
+    private static string TryGetVideoId(Uri uri)
+    {
+        var host = uri.Host;
+        if (host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".youtu.be", StringComparison.OrdinalIgnoreCase))
+        {
+            return FirstPathSegment(uri);
+        }
+
+        var isYouTube = host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase)
+                        || host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase)
+                        || host.Equals("youtube-nocookie.com", StringComparison.OrdinalIgnoreCase)
+                        || host.EndsWith(".youtube-nocookie.com", StringComparison.OrdinalIgnoreCase);
+        if (!isYouTube)
+        {
+            return string.Empty;
+        }
+
+        // /watch?v=<id> wins over any playlist parameter in the same link.
+        var watchId = GetQueryValue(uri, "v");
+        if (watchId.Length > 0)
+        {
+            return watchId;
+        }
+
+        var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length >= 2 && IdPathSegments.Contains(segments[0], StringComparer.OrdinalIgnoreCase)
+            ? segments[1]
+            : string.Empty;
+    }
+
+    private static readonly string[] IdPathSegments = ["shorts", "embed", "live", "v"];
+
+    private static string FirstPathSegment(Uri uri)
+    {
+        var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length > 0 ? segments[0] : string.Empty;
+    }
+
+    /// <summary>Value of one query-string key, case-insensitive, unescaped; empty when absent.</summary>
+    private static string GetQueryValue(Uri uri, string key)
+    {
+        foreach (var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var separator = pair.IndexOf('=');
+            var name = separator >= 0 ? pair[..separator] : pair;
+            if (name.Equals(key, StringComparison.OrdinalIgnoreCase))
+            {
+                return separator >= 0 ? Uri.UnescapeDataString(pair[(separator + 1)..]) : string.Empty;
+            }
+        }
+
+        return string.Empty;
+    }
+
     private static readonly HashSet<string> ReservedNames = new(StringComparer.Ordinal)
     {
         "CON", "PRN", "AUX", "NUL",

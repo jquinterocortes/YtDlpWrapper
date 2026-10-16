@@ -180,14 +180,19 @@ internal sealed class ConsoleApp
         {
             foreach (var url in urls)
             {
-                await DownloadWithProgressAsync(url, preset).ConfigureAwait(true);
+                // Cada URL baja a su propia carpeta (ID del video cuando es YouTube).
+                var subDir = FolderOrNull(MediaQuery.ToUrlFolderName(url));
+                ShowFolder(subDir);
+                await DownloadWithProgressAsync(url, preset, subDir).ConfigureAwait(true);
             }
         }
         else if (actionIdx == 1)
         {
             foreach (var url in urls)
             {
-                _queue.Add(url, preset.Name);
+                var subDir = FolderOrNull(MediaQuery.ToUrlFolderName(url));
+                ShowFolder(subDir);
+                _queue.Add(url, preset.Name, subDir);
             }
 
             QueueStore.Save(_queue);
@@ -198,7 +203,8 @@ internal sealed class ConsoleApp
     /// <summary>Downloads one URL with a live progress bar. Returns true on success
     /// (exit code 0) so bulk flows can build a summary. When <paramref name="subDir"/>
     /// is set, yt-dlp (-P temp:) puts the final file in outputDir/subDir, grouped
-    /// per search.</summary>
+    /// per search or per URL; when null the file lands directly in the output
+    /// directory (only for legacy queue items).</summary>
     private async Task<bool> DownloadWithProgressAsync(string url, Preset preset, string? subDir = null)
     {
         var outputDir = ResolveOutputDirectory();
@@ -371,6 +377,13 @@ internal sealed class ConsoleApp
         var selected = selectedIdxs.Select(i => labels[i].Result).ToList();
         AnsiConsole.MarkupLine(string.Format(S.T("search.selected"), selected.Count));
 
+        // Como en el flujo masivo: cada búsqueda agrupa sus fuentes en su propia
+        // carpeta, con el nombre de la consulta escrita por el usuario (o el ID del
+        // video si la línea era en realidad una URL).
+        var subDir = FolderOrNull(MediaQuery.IsUrl(text)
+            ? MediaQuery.ToUrlFolderName(text)
+            : MediaQuery.ToFolderName(text));
+
         var actionIdx = KeyNav.Select(
             S.T("search.whatTodo"),
             [ActDownloadNow, ActEnqueue, ActCancel]);
@@ -382,10 +395,11 @@ internal sealed class ConsoleApp
                 return;
             }
 
+            ShowFolder(subDir);
             foreach (var result in selected)
             {
                 AnsiConsole.MarkupLine($"[grey]▶[/] {Markup.Escape(Truncate(result.Title, 60))}");
-                await DownloadWithProgressAsync(result.Url, preset).ConfigureAwait(true);
+                await DownloadWithProgressAsync(result.Url, preset, subDir).ConfigureAwait(true);
             }
         }
         else if (actionIdx == 1)
@@ -396,11 +410,12 @@ internal sealed class ConsoleApp
                 return;
             }
 
+            ShowFolder(subDir);
             foreach (var result in selected)
             {
                 // Se encola la URL resuelta (no el término de búsqueda) para que la
                 // cola sea estable aunque el top de la búsqueda cambie después.
-                _queue.Add(result.Url, preset.Name);
+                _queue.Add(result.Url, preset.Name, subDir);
             }
 
             QueueStore.Save(_queue);
@@ -592,8 +607,8 @@ internal sealed class ConsoleApp
 
             // Cada búsqueda agrupa sus fuentes en su propia carpeta, con el
             // nombre de lo que se está buscando.
-            var subDir = MediaQuery.ToFolderName(item.ToSearchText());
-            AnsiConsole.MarkupLine(string.Format(S.T("bulk.folder"), subDir));
+            var subDir = FolderOrNull(MediaQuery.ToFolderName(item.ToSearchText()));
+            ShowFolder(subDir);
 
             if (actionIdx == 0)
             {
@@ -827,7 +842,10 @@ internal sealed class ConsoleApp
         var urls = PromptUrls();
         foreach (var url in urls)
         {
-            _queue.Add(url, preset.Name);
+            // Igual que al descargar: cada URL queda en su propia carpeta.
+            var subDir = FolderOrNull(MediaQuery.ToUrlFolderName(url));
+            ShowFolder(subDir);
+            _queue.Add(url, preset.Name, subDir);
         }
 
         QueueStore.Save(_queue);
@@ -1101,6 +1119,20 @@ internal sealed class ConsoleApp
     }
 
     // ---- Helpers ---------------------------------------------------------------
+
+    /// <summary>Folder name for an output sub-folder, or null when the text yields no
+    /// usable name (the download then lands directly in the output directory).</summary>
+    private static string? FolderOrNull(string folder) => folder.Length > 0 ? folder : null;
+
+    /// <summary>Shows the destination sub-folder, escaping it so queries or URLs with
+    /// markup characters ([ … ]) don't break the rendering.</summary>
+    private static void ShowFolder(string? subDir)
+    {
+        if (subDir is { Length: > 0 })
+        {
+            AnsiConsole.MarkupLine(string.Format(S.T("bulk.folder"), Markup.Escape(subDir)));
+        }
+    }
 
     private string ResolveOutputDirectory()
     {

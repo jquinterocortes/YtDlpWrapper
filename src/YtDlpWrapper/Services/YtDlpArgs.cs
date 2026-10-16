@@ -47,11 +47,11 @@ public static class YtDlpArgs
         return args;
     }
 
-    /// <summary>Same as <see cref="BuildDownloadArgs"/> but downloading the file into
-    /// <c>outputDir/subDir</c> so bulk runs can group each search's sources into
-    /// their own folder. Note: the subDir must be the "home" path (-P) because
-    /// yt-dlp moves the finished file there; temp: is where partial files land
-    /// before the move, so it points to the same subfolder.</summary>
+    /// <summary>Same as <see cref="BuildDownloadArgs(Preset,string,string)"/> but downloading the file into
+    /// <c>outputDir/subDir</c> so every download lands in its own folder (a search
+    /// text, or a video id for direct URLs). Note: the subDir must be the "home"
+    /// path (-P) because yt-dlp moves the finished file there; temp: is where
+    /// partial files land before the move, so it points to the same subfolder.</summary>
     public static IReadOnlyList<string> BuildDownloadArgs(Preset preset, string url, string outputDir, string subDir)
     {
         var subFolderPath = Path.Combine(outputDir, subDir);
